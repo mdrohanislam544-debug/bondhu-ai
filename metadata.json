@@ -1,0 +1,6 @@
+{
+  "name": "Bondhu AI",
+  "description": "A sleek dark-mode AI voice and chat companion featuring a glowing animated neon cyan and purple voice orb.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
