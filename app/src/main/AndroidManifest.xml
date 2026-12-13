@@ -50,6 +50,7 @@
         <package android:name="com.spotify.music" />
         <package android:name="com.islamibank.cellfin" />
         <package android:name="com.dutchbanglabank.nexuspay" />
+        <package android:name="com.fiverr.fiverr" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

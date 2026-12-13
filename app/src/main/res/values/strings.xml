@@ -190,4 +190,10 @@
     <string name="voice_status_hd_bn">HD বাংলা</string>
     <string name="voice_status_setup_key">Key দিন</string>
     <string name="voice_status_error">Voice Error</string>
+    <string name="chip_fiverr_auto_gig">Auto Gig</string>
+    <string name="chip_fiverr_client_reply">Client Reply</string>
+    <string name="chip_fiverr_free_app">Free App Code</string>
+    <string name="chip_fiverr_delivery">Delivery Msg</string>
+    <string name="auto_fill_fiverr_label">ফাইভারে বসাও</string>
+    <string name="open_settings_label">চালু করুন</string>
 </resources>

@@ -2,6 +2,8 @@ package com.example.ui
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
@@ -538,6 +540,8 @@ fun BondhuScreen(
                             onShowNotice = viewModel::showNotice,
                             actionBanner = uiState.actionBanner,
                             onDismissActionBanner = viewModel::dismissActionBanner,
+                            onAutoFillFiverr = viewModel::autoFillFiverrFromTurn,
+                            onOpenAccessibilitySettings = viewModel::openAccessibilitySettings,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -609,7 +613,8 @@ fun BondhuScreen(
 
                         ActionStatusBanner(
                             banner = uiState.actionBanner,
-                            onDismiss = viewModel::dismissActionBanner
+                            onDismiss = viewModel::dismissActionBanner,
+                            onOpenAccessibilitySettings = viewModel::openAccessibilitySettings
                         )
 
                         TranscriptHudPanel(
@@ -716,7 +721,18 @@ fun BondhuScreen(
                                     "আজকের এআই ও টেকনোলজির গুরুত্বপূর্ণ খবর ও আপডেট সহজ বাংলায় সংক্ষেপে বলো।"
                                 )
                             },
-                            onQuickActionClick = viewModel::onQuickActionChipClicked,
+                            onQuickActionClick = { action ->
+                                if (action == QuickActionType.FIVERR_CLIENT_REPLY) {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    val clip = cm?.primaryClip
+                                    val clipText = if (clip != null && clip.itemCount > 0) {
+                                        clip.getItemAt(0).coerceToText(context)?.toString()
+                                    } else null
+                                    viewModel.onFiverrClientReplyChipClicked(clipText)
+                                } else {
+                                    viewModel.onQuickActionChipClicked(action)
+                                }
+                            },
                             onToggleTask = viewModel::toggleTaskDone,
                             onAddTaskClick = {
                                 draftTaskTitle = ""
@@ -762,7 +778,18 @@ fun BondhuScreen(
                         onRequestPermission = requestMicPermission
                     )
                 },
-                onQuickActionClick = viewModel::onQuickActionChipClicked,
+                onQuickActionClick = { action ->
+                    if (action == QuickActionType.FIVERR_CLIENT_REPLY) {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        val clip = cm?.primaryClip
+                        val clipText = if (clip != null && clip.itemCount > 0) {
+                            clip.getItemAt(0).coerceToText(context)?.toString()
+                        } else null
+                        viewModel.onFiverrClientReplyChipClicked(clipText)
+                    } else {
+                        viewModel.onQuickActionChipClicked(action)
+                    }
+                },
                 modifier = Modifier.widthIn(max = 680.dp)
             )
         }

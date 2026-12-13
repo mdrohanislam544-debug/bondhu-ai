@@ -3,6 +3,8 @@ package com.example.control
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.app.SearchManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -674,6 +676,13 @@ private val SUPPORTED_APPS = listOf(
         fallbackUrl = "https://www.upaybd.com",
         bnName = "উপায়",
         enName = "Upay"
+    ),
+    AppLaunchSpec(
+        aliases = listOf("fiverr", "ফাইভার"),
+        packages = listOf("com.fiverr.fiverr"),
+        fallbackUrl = "https://www.fiverr.com/users/seller_dashboard",
+        bnName = "ফাইভার",
+        enName = "Fiverr"
     )
 )
 
@@ -1323,6 +1332,98 @@ class PhoneActionHandler(private val context: Context) {
             "RETURN_TO_BONDHU" -> returnToBondhuApp(isBengali)
             else -> null
         }
+    }
+
+    fun startFiverrAutoFill(
+        pack: com.example.ai.FiverrAutoFillPack,
+        isBengali: Boolean
+    ): PhoneActionResult.Executed {
+        com.example.ai.FiverrAutoFillSessionStore.update(pack)
+        val initialClipboardText = if (pack.isGigPack && !pack.title.isNullOrBlank()) {
+            pack.title
+        } else {
+            pack.primaryPasteText
+        }
+        runCatching {
+            val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Bondhu Fiverr Content", initialClipboardText))
+        }
+
+        if (!isAccessibilityEnabled()) {
+            openAccessibilitySettings()
+            val msg = if (isBengali) {
+                "ফাইভারের ভেতরে নিজে থেকে টাইপ করতে একবার 'Bondhu AI' Accessibility চালু করুন (Settings খুলে দিয়েছি — Downloaded/Installed Apps থেকে Bondhu AI অন করুন)। আর আপনার লেখাটি ক্লিপবোর্ডে কপি করে রেখেছি!"
+            } else {
+                "Please enable Bondhu AI in Accessibility Settings (opened for you) so I can auto-type directly inside Fiverr. I also copied your text to the clipboard!"
+            }
+            return PhoneActionResult.Executed(
+                confirmationMessage = msg,
+                status = ActionExecutionStatus.PERMISSION_NEEDED,
+                actionTitle = "Accessibility প্রয়োজন"
+            )
+        }
+
+        val launched = if (pack.isGigPack) {
+            // Fiverr's native Android app does not allow creating full new Gigs; launch Fiverr's Create Gig page in Chrome/browser!
+            val chromeCreateGig = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://www.fiverr.com/manage_gigs/new")
+            ).apply {
+                setPackage("com.android.chrome")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val openedChrome = chromeCreateGig.resolveActivity(appContext.packageManager) != null &&
+                safeStartActivity(chromeCreateGig)
+            if (openedChrome) {
+                true
+            } else {
+                launchAppOrWeb(
+                    packages = emptyList(),
+                    fallbackUrl = "https://www.fiverr.com/manage_gigs/new"
+                )
+            }
+        } else {
+            launchAppOrWeb(
+                packages = listOf("com.fiverr.fiverr"),
+                fallbackUrl = "https://www.fiverr.com/inbox"
+            )
+        }
+
+        if (!launched) {
+            return PhoneActionResult.Executed(
+                confirmationMessage = if (isBengali) {
+                    "ফাইভার বা ব্রাউজার খোলা যায়নি, তবে লেখাটি ক্লিপবোর্ডে কপি করা হয়েছে।"
+                } else {
+                    "Could not open Fiverr or browser, though the text is copied to your clipboard."
+                },
+                status = ActionExecutionStatus.NOT_FOUND,
+                actionTitle = "Fiverr Not Found"
+            )
+        }
+
+        AccessibilityAutomationBridge.enqueue(
+            AutomationTask.AutoFillFiverr(
+                title = pack.title,
+                titleWithoutIWill = pack.titleWithoutIWill,
+                tags = pack.tags,
+                description = pack.description,
+                fallbackMessage = pack.primaryPasteText,
+                isGigPack = pack.isGigPack
+            )
+        )
+        return PhoneActionResult.Executed(
+            confirmationMessage = if (isBengali) {
+                if (pack.isGigPack) {
+                    "ক্রোমে ফাইভার Create Gig পেজ খুলছি ও টাইটেল, ট্যাগ, ডেসক্রিপশন অটো-ফিল করছি! (পেজে গিয়ে বাটন ট্যাপ করলে পরের ফিল্ডগুলোও বসবে)"
+                } else {
+                    "ফাইভার খুলছি ও ক্লায়েন্ট রিপ্লাই ইনপুট বক্সে নিজেই বসিয়ে দিচ্ছি!"
+                }
+            } else {
+                "Opening Fiverr and auto-filling your content right into the input fields (also copied to clipboard)!"
+            },
+            status = ActionExecutionStatus.STARTED,
+            actionTitle = "Fiverr Auto-Fill"
+        )
     }
 
     private fun setGoogleMapLocation(destination: String, isBengali: Boolean): String {

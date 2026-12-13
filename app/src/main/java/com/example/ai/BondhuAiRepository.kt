@@ -34,10 +34,10 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 
 private const val TAG = "BondhuAiRepository"
-private const val STRICT_TOTAL_TIMEOUT_MS = 45_000L
+private const val STRICT_TOTAL_TIMEOUT_MS = 65_000L
 private const val MULTIMODAL_TOTAL_TIMEOUT_MS = 45_000L
 private const val IMAGE_GEN_TIMEOUT_MS = 115_000L
-private const val MAX_OUTPUT_TOKENS = 4096
+private const val MAX_OUTPUT_TOKENS = 8192
 private const val MAX_HISTORY_TURNS = 10
 private const val MAX_ATTACHMENT_DIMENSION = 1280
 private const val RATE_LIMIT_COOLDOWN_MS = 90_000L
@@ -49,9 +49,10 @@ private const val AI_HORDE_CHECK_URL = "https://aihorde.net/api/v2/generate/chec
 private const val AI_HORDE_STATUS_URL = "https://aihorde.net/api/v2/generate/status/"
 private const val AI_HORDE_TEXT_ASYNC_URL = "https://aihorde.net/api/v2/generate/text/async"
 private const val AI_HORDE_TEXT_STATUS_URL = "https://aihorde.net/api/v2/generate/text/status/"
+private const val POLLINATIONS_TEXT_OPENAI_URL = "https://text.pollinations.ai/openai"
 private const val MLVOCA_GENERATE_URL = "https://mlvoca.com/api/generate"
 private const val AI_HORDE_ANONYMOUS_KEY = "0000000000"
-private const val AI_HORDE_CLIENT_AGENT = "BondhuAI:2.2:android"
+private const val AI_HORDE_CLIENT_AGENT = "BondhuAI:2.3:android"
 private const val AI_HORDE_NEGATIVE_PROMPT =
     "blurry, low quality, deformed, distorted face, extra limbs, ugly, watermark, signature, text"
 
@@ -320,12 +321,23 @@ internal fun normalizeAlternatingHistory(
 internal fun buildCompactPersonaPromptForGemma(
     tone: AssistantTone,
     history: List<ChatTurn>,
-    userPrompt: String
+    userPrompt: String,
+    overrideSystemDirective: String? = null
 ): String {
-    val toneGuide = when (tone) {
-        AssistantTone.CONCISE -> "Reply concisely in 1-2 crisp, direct sentences (unless writing code or detailed guide)."
-        AssistantTone.FRIENDLY -> "Reply warmly and conversationally in 2-3 clear sentences."
-        AssistantTone.CREATIVE -> "Give sharp, practical, inspiring advice cleanly without fluff."
+    val systemBlock = if (!overrideSystemDirective.isNullOrBlank()) {
+        overrideSystemDirective
+    } else {
+        val toneGuide = when (tone) {
+            AssistantTone.CONCISE -> "Reply concisely in 1-2 crisp, direct sentences (unless writing code or detailed guide)."
+            AssistantTone.FRIENDLY -> "Reply warmly and conversationally in 2-3 clear sentences."
+            AssistantTone.CREATIVE -> "Give sharp, practical, inspiring advice cleanly without fluff."
+        }
+        "You are Bondhu AI, Rohan's personal assistant. " +
+            "Respond naturally in the user's exact language (clear Bengali/বাংলা, natural Banglish, or English). " +
+            "If asked who created you, say Rohan created you (আমাকে রোহান তৈরি করেছে). " +
+            "You have Android Accessibility Service (BondhuAccessibilityService) to open any app (Fiverr, Chrome, WhatsApp, YouTube), click buttons, scroll, and auto-type text into fields. " +
+            "NEVER say you lack permission or ability to type or click on the phone screen; use [[ACTION:AUTO_FILL_FIVERR]], [[ACTION:OPEN_APP:fiverr]], [[ACTION:TYPE_TEXT:...]], [[ACTION:CLICK_TEXT:...]], or [[ACTION:SHOW_IMAGE:...]] when needed. " +
+            "$toneGuide No emojis or markdown noise in casual speech."
     }
     val historyBlock = history
         .takeLast(6)
@@ -334,11 +346,8 @@ internal fun buildCompactPersonaPromptForGemma(
             "$speaker: ${turn.text.trim().take(280)}"
         }
     return buildString {
-        append("You are Bondhu AI, Rohan's personal assistant. ")
-        append("Respond naturally in the user's exact language (clear Bengali/বাংলা, natural Banglish, or English). ")
-        append("If asked who created you, say Rohan created you (আমাকে রোহান তৈরি করেছে). ")
-        append(toneGuide)
-        append(" No emojis or markdown noise in casual speech.\n\n")
+        append(systemBlock)
+        append("\n\n")
         if (historyBlock.isNotBlank()) {
             append("Recent chat:\n")
             append(historyBlock)
@@ -353,16 +362,23 @@ internal fun buildAiHordeTextPayloadJson(
     prompt: String,
     tone: AssistantTone,
     history: List<ChatTurn>,
-    maxLength: Int = 220
+    maxLength: Int = 220,
+    systemDirectiveOverride: String? = null
 ): String {
-    val styleGuide = when (tone) {
-        AssistantTone.CONCISE -> "Keep replies crisp, accurate, and concise (1-3 sentences unless code is requested)."
-        AssistantTone.FRIENDLY -> "Keep replies warm, helpful, and natural (2-3 clear sentences)."
-        AssistantTone.CREATIVE -> "Give practical, thoughtful, and sharp guidance cleanly."
+    val systemBlock = if (!systemDirectiveOverride.isNullOrBlank()) {
+        systemDirectiveOverride.take(1400)
+    } else {
+        val styleGuide = when (tone) {
+            AssistantTone.CONCISE -> "Keep replies crisp, accurate, and concise (1-3 sentences unless code is requested)."
+            AssistantTone.FRIENDLY -> "Keep replies warm, helpful, and natural (2-3 clear sentences)."
+            AssistantTone.CREATIVE -> "Give practical, thoughtful, and sharp guidance cleanly."
+        }
+        "You are Bondhu AI, Rohan's helpful personal assistant. " +
+            "Reply directly in the exact language of the user (natural Bengali/বাংলা if Bengali, Banglish if Banglish, or English if English). " +
+            "If asked who created you, say Rohan created you. " +
+            "You CAN open apps, click, and auto-type on screen via Accessibility (never say you cannot control the screen; emit [[ACTION:AUTO_FILL_FIVERR]] or [[ACTION:OPEN_APP:name]] if asked). " +
+            "$styleGuide Avoid unnecessary emojis."
     }
-    val systemBlock = "You are Bondhu AI, Rohan's helpful personal assistant. " +
-        "Reply directly in the exact language of the user (natural Bengali/বাংলা if Bengali, Banglish if Banglish, or English if English). " +
-        "If asked who created you, say Rohan created you. $styleGuide Avoid unnecessary emojis."
 
     val recent = history.filter { it.text.isNotBlank() && !it.isStreaming }.takeLast(3)
     val fullPrompt = buildString {
@@ -376,7 +392,7 @@ internal fun buildAiHordeTextPayloadJson(
             append("<|eot_id|>")
         }
         append("<|start_header_id|>user<|end_header_id|>\n\n")
-        append(prompt.trim().take(500))
+        append(prompt.trim().take(650))
         append("<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n")
     }
 
@@ -753,7 +769,7 @@ class BondhuAiRepository(private val appContext: Context? = null) {
         val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 6_000
-            readTimeout = 11_000
+            readTimeout = 22_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             setRequestProperty("x-goog-api-key", apiKey)
@@ -802,7 +818,7 @@ class BondhuAiRepository(private val appContext: Context? = null) {
         val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 6_000
-            readTimeout = 12_000
+            readTimeout = 22_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             setRequestProperty("Accept", "text/event-stream")
@@ -869,13 +885,15 @@ class BondhuAiRepository(private val appContext: Context? = null) {
         tone: AssistantTone,
         history: List<ChatTurn>,
         maxLength: Int = 220,
-        maxWaitMs: Long = 16_000L
+        maxWaitMs: Long = 16_000L,
+        systemDirectiveOverride: String? = null
     ): String {
         val payload = buildAiHordeTextPayloadJson(
             prompt = userPrompt,
             tone = tone,
             history = history,
-            maxLength = maxLength
+            maxLength = maxLength,
+            systemDirectiveOverride = systemDirectiveOverride
         )
         val submitConn = (URL(AI_HORDE_TEXT_ASYNC_URL).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -949,12 +967,14 @@ class BondhuAiRepository(private val appContext: Context? = null) {
     private fun requestTextFromMlvoca(
         userPrompt: String,
         tone: AssistantTone,
-        history: List<ChatTurn>
+        history: List<ChatTurn>,
+        overrideSystemDirective: String? = null
     ): String {
         val compactPrompt = buildCompactPersonaPromptForGemma(
             tone = tone,
             history = history,
-            userPrompt = userPrompt
+            userPrompt = userPrompt,
+            overrideSystemDirective = overrideSystemDirective
         )
         val payload = JSONObject().apply {
             put("model", "deepseek-r1:1.5b")
@@ -965,7 +985,7 @@ class BondhuAiRepository(private val appContext: Context? = null) {
         val conn = (URL(MLVOCA_GENERATE_URL).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 5_000
-            readTimeout = 10_000
+            readTimeout = 14_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             setRequestProperty("Accept", "application/json")
@@ -983,6 +1003,78 @@ class BondhuAiRepository(private val appContext: Context? = null) {
             val raw = JSONObject(body).optString("response").orEmpty()
             cleanAiHordeGeneratedText(raw).ifBlank {
                 throw IllegalStateException("mlvoca returned blank text")
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun requestTextFromPollinations(
+        userPrompt: String,
+        systemDirective: String,
+        history: List<ChatTurn>
+    ): String {
+        val messagesArr = JSONArray().apply {
+            put(
+                JSONObject().apply {
+                    put("role", "system")
+                    put("content", systemDirective)
+                }
+            )
+            history.takeLast(6).forEach { turn ->
+                put(
+                    JSONObject().apply {
+                        put("role", if (turn.isUser) "user" else "assistant")
+                        put("content", turn.text.trim().take(700))
+                    }
+                )
+            }
+            put(
+                JSONObject().apply {
+                    put("role", "user")
+                    put("content", userPrompt)
+                }
+            )
+        }
+        val payload = JSONObject().apply {
+            put("model", "openai")
+            put("messages", messagesArr)
+            put("private", true)
+        }.toString()
+
+        val conn = (URL(POLLINATIONS_TEXT_OPENAI_URL).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 6_000
+            readTimeout = 22_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            setRequestProperty("Accept", "application/json, text/plain;q=0.9")
+        }
+        return try {
+            conn.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(payload) }
+            val code = conn.responseCode
+            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader(Charsets.UTF_8)
+                ?.use { it.readText() }
+                .orEmpty()
+            if (code !in 200..299) {
+                throw IllegalStateException("Pollinations text HTTP $code: ${body.take(180)}")
+            }
+            val trimmed = body.trim()
+            val extracted = if (trimmed.startsWith("{")) {
+                runCatching {
+                    JSONObject(trimmed)
+                        .optJSONArray("choices")
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("message")
+                        ?.optString("content")
+                        .orEmpty()
+                }.getOrDefault("")
+            } else {
+                trimmed
+            }
+            cleanAiHordeGeneratedText(extracted).ifBlank {
+                throw IllegalStateException("Pollinations text returned blank output")
             }
         } finally {
             conn.disconnect()
@@ -1007,6 +1099,14 @@ class BondhuAiRepository(private val appContext: Context? = null) {
             addAll(attachedImagePaths)
         }.distinct().take(3)
         val attachedBitmaps = resolvedPaths.mapNotNull { decodeScaledBitmap(it) }
+        val fiverrMode = detectFiverrWorkflowMode(userPrompt)
+        val isFiverrMode = fiverrMode != FiverrWorkflowMode.NONE
+        val effectiveSystemDirective = if (isFiverrMode) {
+            buildFiverrSystemDirective(fiverrMode)
+        } else {
+            tone.systemDirective
+        }
+        val perModelTimeoutMs = if (isFiverrMode) 22_000L else 12_000L
         val timeoutMs = if (attachedBitmaps.isNotEmpty()) MULTIMODAL_TOTAL_TIMEOUT_MS else STRICT_TOTAL_TIMEOUT_MS
         val effectivePrompt = buildMultimodalPromptForGemini(
             userPrompt = userPrompt,
@@ -1014,90 +1114,104 @@ class BondhuAiRepository(private val appContext: Context? = null) {
             visualSource = visualSource
         )
 
-        val orderedCandidates = resolveChatModelCandidates(apiKey)
-
         try {
             withTimeout(timeoutMs) {
                 var lastQuotaError: Throwable? = null
                 var lastError: Throwable? = null
                 var authError: Throwable? = null
 
-                for (candidateModel in orderedCandidates) {
-                    try {
-                        if (isGemmaModel(candidateModel)) {
-                            if (attachedBitmaps.isNotEmpty() && candidateModel.equals("gemma-3-4b-it", ignoreCase = true)) {
-                                continue
-                            }
-                            val compactPrompt = buildCompactPersonaPromptForGemma(
-                                tone = tone,
-                                history = normalizedHistory,
-                                userPrompt = effectivePrompt
-                            )
-                            val reply = withTimeout(11_000L) {
-                                generateTextViaRestContent(
-                                    apiKey = apiKey,
-                                    modelName = candidateModel,
-                                    promptText = compactPrompt,
-                                    bitmaps = attachedBitmaps,
-                                    maxOutputTokens = MAX_OUTPUT_TOKENS
-                                )
-                            }
-                            if (reply.isNotBlank()) {
-                                onChunk(reply)
-                                return@withTimeout reply
-                            }
-                            throw IllegalStateException("Empty reply from $candidateModel")
-                        } else {
-                            val reply = withTimeout(11_000L) {
-                                streamGeminiViaRestSse(
-                                    apiKey = apiKey,
-                                    modelName = candidateModel,
+                if (apiKey.isNotBlank()) {
+                    val orderedCandidates = resolveChatModelCandidates(apiKey)
+                    for (candidateModel in orderedCandidates) {
+                        try {
+                            if (isGemmaModel(candidateModel)) {
+                                if (attachedBitmaps.isNotEmpty() && candidateModel.equals("gemma-3-4b-it", ignoreCase = true)) {
+                                    continue
+                                }
+                                val compactPrompt = buildCompactPersonaPromptForGemma(
+                                    tone = tone,
                                     history = normalizedHistory,
-                                    promptText = effectivePrompt,
-                                    bitmaps = attachedBitmaps,
-                                    systemDirective = tone.systemDirective,
-                                    onChunk = onChunk
+                                    userPrompt = effectivePrompt,
+                                    overrideSystemDirective = if (isFiverrMode) effectiveSystemDirective else null
                                 )
+                                val reply = withTimeout(perModelTimeoutMs) {
+                                    generateTextViaRestContent(
+                                        apiKey = apiKey,
+                                        modelName = candidateModel,
+                                        promptText = compactPrompt,
+                                        bitmaps = attachedBitmaps,
+                                        maxOutputTokens = MAX_OUTPUT_TOKENS
+                                    )
+                                }
+                                if (reply.isNotBlank()) {
+                                    onChunk(reply)
+                                    return@withTimeout reply
+                                }
+                                throw IllegalStateException("Empty reply from $candidateModel")
+                            } else {
+                                val reply = withTimeout(perModelTimeoutMs) {
+                                    streamGeminiViaRestSse(
+                                        apiKey = apiKey,
+                                        modelName = candidateModel,
+                                        history = normalizedHistory,
+                                        promptText = effectivePrompt,
+                                        bitmaps = attachedBitmaps,
+                                        systemDirective = effectiveSystemDirective,
+                                        onChunk = onChunk
+                                    )
+                                }
+                                if (reply.isNotBlank()) {
+                                    return@withTimeout reply
+                                }
+                                throw IllegalStateException("Empty reply from $candidateModel")
                             }
-                            if (reply.isNotBlank()) {
-                                return@withTimeout reply
+                        } catch (e: Throwable) {
+                            if (e is kotlinx.coroutines.CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) {
+                                throw e
                             }
-                            throw IllegalStateException("Empty reply from $candidateModel")
-                        }
-                    } catch (e: Throwable) {
-                        if (e is kotlinx.coroutines.CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) {
-                            throw e
-                        }
-                        if (isChatAuthFailure(e)) {
-                            authError = e
-                            break
-                        }
-                        if (shouldRetryChatWithNextModel(e)) {
-                            markModelCooldown(candidateModel, e)
-                            Log.w(TAG, "Model $candidateModel failed (${e.message}), trying next pool", e)
-                            if (isRateLimitOrQuotaError(e)) {
-                                lastQuotaError = e
+                            if (isChatAuthFailure(e)) {
+                                authError = e
+                                break
                             }
-                            lastError = e
-                        } else {
-                            throw e
+                            if (shouldRetryChatWithNextModel(e)) {
+                                markModelCooldown(candidateModel, e)
+                                Log.w(TAG, "Model $candidateModel failed (${e.message}), trying next pool", e)
+                                if (isRateLimitOrQuotaError(e)) {
+                                    lastQuotaError = e
+                                }
+                                lastError = e
+                            } else {
+                                throw e
+                            }
                         }
                     }
                 }
 
-                if (authError != null) {
-                    throw authError
-                }
-
-                // Final free keyless AI cloud fallbacks for text chat when Gemini + Gemma quotas are exhausted
+                // 100% Free Keyless Multi-Provider Cloud Fallback Chain (works even with no API key!)
                 if (attachedBitmaps.isEmpty()) {
+                    runCatching {
+                        withTimeout(22_000L) {
+                            requestTextFromPollinations(
+                                userPrompt = effectivePrompt,
+                                systemDirective = effectiveSystemDirective,
+                                history = normalizedHistory
+                            )
+                        }
+                    }.onFailure {
+                        Log.w(TAG, "Pollinations text fallback failed (${it.message})", it)
+                    }.getOrNull()?.takeIf { it.isNotBlank() }?.let { freeCloudReply ->
+                        onChunk(freeCloudReply)
+                        return@withTimeout freeCloudReply
+                    }
+
                     runCatching {
                         requestTextFromAiHorde(
                             userPrompt = effectivePrompt,
                             tone = tone,
                             history = normalizedHistory,
-                            maxLength = 220,
-                            maxWaitMs = 15_000L
+                            maxLength = if (isFiverrMode) 400 else 220,
+                            maxWaitMs = 16_000L,
+                            systemDirectiveOverride = if (isFiverrMode) effectiveSystemDirective else null
                         )
                     }.onFailure {
                         Log.w(TAG, "AI Horde text fallback failed (${it.message})", it)
@@ -1107,11 +1221,12 @@ class BondhuAiRepository(private val appContext: Context? = null) {
                     }
 
                     runCatching {
-                        withTimeout(10_000L) {
+                        withTimeout(14_000L) {
                             requestTextFromMlvoca(
                                 userPrompt = effectivePrompt,
                                 tone = tone,
-                                history = normalizedHistory
+                                history = normalizedHistory,
+                                overrideSystemDirective = if (isFiverrMode) effectiveSystemDirective else null
                             )
                         }
                     }.onFailure {
@@ -1120,6 +1235,10 @@ class BondhuAiRepository(private val appContext: Context? = null) {
                         onChunk(openReply)
                         return@withTimeout openReply
                     }
+                }
+
+                if (authError != null) {
+                    throw authError
                 }
 
                 throw lastQuotaError ?: lastError ?: IllegalStateException("No AI text model responded.")

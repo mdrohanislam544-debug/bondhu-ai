@@ -1466,19 +1466,19 @@ fun BottomHudCardsRow(
             }
 
             HeadlineItemRow(
-                text = stringResource(R.string.chip_google_location),
-                accentColor = bondhuColors.hudCyan,
-                onClick = { onQuickActionClick(QuickActionType.GOOGLE_LOCATION) }
+                text = stringResource(R.string.chip_fiverr_auto_gig),
+                accentColor = bondhuColors.hudGreen,
+                onClick = { onQuickActionClick(QuickActionType.FIVERR_AUTO_GIG) }
             )
             HeadlineItemRow(
-                text = stringResource(R.string.chip_write_code),
+                text = stringResource(R.string.chip_fiverr_client_reply),
                 accentColor = bondhuColors.hudCyan,
-                onClick = { onQuickActionClick(QuickActionType.WRITE_APP_WEB_CODE) }
+                onClick = { onQuickActionClick(QuickActionType.FIVERR_CLIENT_REPLY) }
             )
             HeadlineItemRow(
-                text = stringResource(R.string.chip_business_advice),
+                text = stringResource(R.string.chip_fiverr_free_app),
                 accentColor = bondhuColors.hudCyan,
-                onClick = { onQuickActionClick(QuickActionType.BUSINESS_ADVICE) }
+                onClick = { onQuickActionClick(QuickActionType.FIVERR_FREE_APP_CODE) }
             )
         }
 

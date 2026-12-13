@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.ai.ChatTurn
+import com.example.ai.FiverrWorkflowMode
 import com.example.ai.GEMINI_TEXT_MODEL_CANDIDATES
 import com.example.ai.GEMMA_TEXT_MODEL_CANDIDATES
 import com.example.ai.OfflineBrainEngine
@@ -8,9 +9,15 @@ import com.example.ai.OfflineMathParser
 import com.example.ai.buildAiHordeGeneratePayloadJson
 import com.example.ai.buildAiHordeTextPayloadJson
 import com.example.ai.buildCompactPersonaPromptForGemma
+import com.example.ai.buildFiverrSpokenSummaryBn
+import com.example.ai.buildFiverrSystemDirective
 import com.example.ai.buildMultimodalPromptForGemini
 import com.example.ai.cleanAiHordeGeneratedText
+import com.example.ai.detectFiverrScreenFillRequest
+import com.example.ai.detectFiverrWorkflowMode
+import com.example.ai.extractFiverrAutoFillPack
 import com.example.ai.isChatAuthFailure
+import com.example.ai.isFiverrContentTurn
 import com.example.ai.isGemmaModel
 import com.example.ai.isImageEditOrCombineRequest
 import com.example.ai.isImageGenerationRequest
@@ -759,5 +766,96 @@ class ExampleUnitTest {
         )
         assertTrue(ttsChunks.size >= 2)
         assertTrue(ttsChunks.all { it.isNotBlank() && it.length <= 160 })
+    }
+
+    @Test
+    fun fiverrAutonomousEngine_detectsAllZeroTypingModesAndBuildsCompleteDirectives() {
+        assertEquals(FiverrWorkflowMode.AUTO_GIG, detectFiverrWorkflowMode("Auto Gig for AI website"))
+        assertEquals(FiverrWorkflowMode.AUTO_GIG, detectFiverrWorkflowMode("একটি ফাইভার গিগ তৈরি করে দাও"))
+        assertEquals(
+            FiverrWorkflowMode.CLIENT_REPLY,
+            detectFiverrWorkflowMode("Hi, I need a portfolio website and my budget is $50")
+        )
+        assertEquals(FiverrWorkflowMode.CLIENT_REPLY, detectFiverrWorkflowMode("Client Reply: craft proposal"))
+        assertEquals(
+            FiverrWorkflowMode.FREE_APP_CODE,
+            detectFiverrWorkflowMode("Free App Code — Build 100% complete working single-file HTML5 app")
+        )
+        assertEquals(FiverrWorkflowMode.DELIVERY_PACK, detectFiverrWorkflowMode("Delivery Msg for client"))
+        assertEquals(FiverrWorkflowMode.NONE, detectFiverrWorkflowMode("কেমন আছো রোহান"))
+
+        val gigDirective = buildFiverrSystemDirective(FiverrWorkflowMode.AUTO_GIG)
+        assertTrue(gigDirective.contains("5 High-Search, Low-Competition Fiverr SEO Tags"))
+        assertTrue(gigDirective.contains("UNDER 80 characters"))
+        assertTrue(gigDirective.contains("3-Tier Pricing Table"))
+        assertTrue(gigDirective.contains("5 Client FAQs"))
+        assertTrue(gigDirective.contains("Free AI Gig Thumbnail Prompt"))
+        assertTrue(gigDirective.contains("[[ACTION:SHOW_IMAGE:"))
+
+        val appDirective = buildFiverrSystemDirective(FiverrWorkflowMode.FREE_APP_CODE)
+        assertTrue(appDirective.contains("NEVER write `// add code here`"))
+        assertTrue(appDirective.contains("100% FREE STACK ONLY"))
+        assertTrue(appDirective.contains("Fiverr Order Delivery Message"))
+        assertTrue(appDirective.contains("3-Step Free Deployment Instructions"))
+
+        val replyDirective = buildFiverrSystemDirective(FiverrWorkflowMode.CLIENT_REPLY)
+        assertTrue(replyDirective.contains("NO placeholders"))
+
+        val gemmaFiverrPrompt = buildCompactPersonaPromptForGemma(
+            tone = AssistantTone.CONCISE,
+            history = emptyList(),
+            userPrompt = "Auto Gig",
+            overrideSystemDirective = gigDirective
+        )
+        assertTrue(gemmaFiverrPrompt.contains("TASK — AUTO-GENERATE COMPLETE FIVERR GIG PACK"))
+        assertFalse(gemmaFiverrPrompt.contains("Reply concisely in 1-2 crisp"))
+
+        assertTrue(buildFiverrSpokenSummaryBn(FiverrWorkflowMode.AUTO_GIG).contains("ফাইভার গিগ"))
+        assertTrue(buildFiverrSpokenSummaryBn(FiverrWorkflowMode.FREE_APP_CODE).contains("১০০% ফ্রি"))
+
+        // Screen auto-fill intent detection (including exact Bengali voice transcripts from user)
+        assertTrue(detectFiverrScreenFillRequest("আপনি করতে পারছেনা"))
+        assertTrue(detectFiverrScreenFillRequest("সে কোন ভাবে পারছেনা আপনি একটু চেষ্টা করুন"))
+        assertTrue(detectFiverrScreenFillRequest("এ অ্যাপস এর জন্য আমার ফাইবারে বসে দিতে পারে"))
+        assertTrue(detectFiverrScreenFillRequest("তুমি নিজে ফাইভারে গিয়ে বসিয়ে দাও"))
+        assertTrue(detectFiverrScreenFillRequest("Please fill it on fiverr for me"))
+        assertFalse(detectFiverrScreenFillRequest("কেমন আছো বন্ধু"))
+
+        val sampleGigOutput = """
+            তোমার জন্য সম্পূর্ণ ফাইভার গিগ তৈরি করেছি।
+            1. 5 High-Search, Low-Competition Fiverr SEO Tags:
+            ```text
+            ai web app, custom website, html5 css3, free hosting, landing page
+            ```
+            2. High-Converting Gig Title:
+            ```text
+            I will build your custom AI web app and responsive landing page fast
+            ```
+            3. Full Formatted Gig Description:
+            ```markdown
+            Launch your modern AI web application with clean responsive design, fast loading, and 100% free hosting setup!
+            ```
+        """.trimIndent()
+        assertTrue(isFiverrContentTurn(sampleGigOutput))
+        assertFalse(isFiverrContentTurn("হ্যালো রোহান, কেমন আছো?"))
+
+        val pack = extractFiverrAutoFillPack(sampleGigOutput)
+        assertEquals("I will build your custom AI web app and responsive landing page fast", pack.title)
+        assertEquals("build your custom AI web app and responsive landing page fast", pack.titleWithoutIWill)
+        assertTrue(pack.isGigPack)
+        assertEquals(5, pack.tags.size)
+        assertTrue(pack.description?.contains("Launch your modern AI web application") == true)
+        assertTrue(pack.primaryPasteText.contains("Launch your modern AI web application"))
+
+        com.example.ai.FiverrAutoFillSessionStore.update(pack)
+        assertEquals(pack.title, com.example.ai.FiverrAutoFillSessionStore.latestPack?.title)
+
+        val defaultGemmaPrompt = buildCompactPersonaPromptForGemma(
+            tone = AssistantTone.FRIENDLY,
+            history = emptyList(),
+            userPrompt = "আপনি করতে পারছেন না?"
+        )
+        assertTrue(defaultGemmaPrompt.contains("BondhuAccessibilityService"))
+        assertTrue(defaultGemmaPrompt.contains("AUTO_FILL_FIVERR"))
     }
 }

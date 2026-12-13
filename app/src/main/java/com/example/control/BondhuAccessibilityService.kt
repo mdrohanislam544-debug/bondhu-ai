@@ -1,6 +1,9 @@
 package com.example.control
 
+import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
@@ -12,6 +15,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.example.ai.FiverrAutoFillSessionStore
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -126,6 +130,22 @@ sealed interface AutomationTask {
 
     data class ReturnToBondhuApp(
         override val durationMs: Long = 2_500L,
+        override val createdAtMs: Long = System.currentTimeMillis(),
+        override var activatedAtMs: Long = 0L,
+        override val beforeActivateAction: (() -> Unit)? = null
+    ) : AutomationTask
+
+    data class AutoFillFiverr(
+        val title: String?,
+        val titleWithoutIWill: String? = null,
+        val tags: List<String>,
+        val description: String?,
+        val fallbackMessage: String,
+        val isGigPack: Boolean = !title.isNullOrBlank() || tags.isNotEmpty() || !description.isNullOrBlank(),
+        val filledFieldKeys: MutableSet<String> = mutableSetOf(),
+        var nextTagIndex: Int = 0,
+        var navAttemptCount: Int = 0,
+        override val durationMs: Long = 90_000L,
         override val createdAtMs: Long = System.currentTimeMillis(),
         override var activatedAtMs: Long = 0L,
         override val beforeActivateAction: (() -> Unit)? = null
@@ -259,10 +279,22 @@ class BondhuAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val evaluateRunnable = Runnable { processPendingTask() }
+    private var accessibilityBtnCallback: Any? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         AccessibilityAutomationBridge.attachService(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching {
+                val cb = object : AccessibilityButtonController.AccessibilityButtonCallback() {
+                    override fun onClicked(controller: AccessibilityButtonController?) {
+                        triggerQuickFiverrAutoFillFromOverlay()
+                    }
+                }
+                accessibilityBtnCallback = cb
+                accessibilityButtonController.registerAccessibilityButtonCallback(cb, handler)
+            }
+        }
         Log.d(TAG, "BondhuAccessibilityService connected")
     }
 
@@ -278,8 +310,47 @@ class BondhuAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(evaluateRunnable)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            (accessibilityBtnCallback as? AccessibilityButtonController.AccessibilityButtonCallback)?.let { cb ->
+                runCatching { accessibilityButtonController.unregisterAccessibilityButtonCallback(cb) }
+            }
+        }
+        accessibilityBtnCallback = null
         AccessibilityAutomationBridge.detachService(this)
         super.onDestroy()
+    }
+
+    private fun triggerQuickFiverrAutoFillFromOverlay() {
+        val sessionPack = FiverrAutoFillSessionStore.latestPack
+        if (sessionPack != null) {
+            AccessibilityAutomationBridge.enqueue(
+                AutomationTask.AutoFillFiverr(
+                    title = sessionPack.title,
+                    titleWithoutIWill = sessionPack.titleWithoutIWill,
+                    tags = sessionPack.tags,
+                    description = sessionPack.description,
+                    fallbackMessage = sessionPack.primaryPasteText,
+                    isGigPack = sessionPack.isGigPack
+                )
+            )
+            return
+        }
+        val clipText = runCatching {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
+        }.getOrNull().orEmpty()
+        if (clipText.isNotBlank()) {
+            AccessibilityAutomationBridge.enqueue(
+                AutomationTask.AutoFillFiverr(
+                    title = null,
+                    titleWithoutIWill = null,
+                    tags = emptyList(),
+                    description = null,
+                    fallbackMessage = clipText,
+                    isGigPack = false
+                )
+            )
+        }
     }
 
     internal fun scheduleTaskEvaluation(delayMs: Long) {
@@ -420,6 +491,10 @@ class BondhuAccessibilityService : AccessibilityService() {
 
             is AutomationTask.SendFromDeepLink -> {
                 handleSendFromDeepLinkTask(task)
+            }
+
+            is AutomationTask.AutoFillFiverr -> {
+                handleAutoFillFiverrTask(task)
             }
         }
     }
@@ -649,6 +724,182 @@ class BondhuAccessibilityService : AccessibilityService() {
             }
         } else if (now < task.effectiveExpiresAtMs()) {
             scheduleTaskEvaluation(350L)
+        }
+    }
+
+    private fun handleAutoFillFiverrTask(task: AutomationTask.AutoFillFiverr) {
+        val root = rootInActiveWindow
+        val now = System.currentTimeMillis()
+        if (root == null) {
+            if (now < task.effectiveExpiresAtMs()) scheduleTaskEvaluation(420L)
+            return
+        }
+        val currentPkg = root.packageName?.toString().orEmpty()
+        if (currentPkg == packageName || currentPkg == "android" || currentPkg.isBlank()) {
+            if (now < task.effectiveExpiresAtMs()) scheduleTaskEvaluation(420L)
+            return
+        }
+
+        val editableNodes = collectNodes(root).filter { node ->
+            if (!node.isEditable || !node.isEnabled) return@filter false
+            val id = node.viewIdResourceName?.lowercase(Locale.US).orEmpty()
+            val hint = getHintTextLower(node)
+            val isBrowserUrlBar = id.contains("url_bar") ||
+                id.contains("omnibox") ||
+                id.contains("location_bar") ||
+                id.contains("search_box_text") ||
+                hint.contains("search or type url") ||
+                hint.contains("search or type web address")
+            !isBrowserUrlBar
+        }
+
+        if (editableNodes.isEmpty()) {
+            // If inside Fiverr native app on Categories/Home for a client reply, jump to Inbox tab automatically
+            if (currentPkg == "com.fiverr.fiverr" && !task.isGigPack && task.navAttemptCount < 2) {
+                val inboxNode = findNodeByText(root, "Inbox")
+                if (inboxNode != null && clickNodeOrAncestor(inboxNode)) {
+                    task.navAttemptCount++
+                    scheduleTaskEvaluation(950L)
+                    return
+                }
+            }
+            if (now < task.effectiveExpiresAtMs()) {
+                scheduleTaskEvaluation(550L)
+            } else {
+                AccessibilityAutomationBridge.markTaskDone()
+            }
+            return
+        }
+
+        val rootTextLower = collectSubtreeText(root).lowercase(Locale.getDefault())
+        var filledAnyNow = false
+        for (node in editableNodes) {
+            val contextHint = buildString {
+                append(node.viewIdResourceName.orEmpty())
+                append(' ')
+                append(getHintTextLower(node))
+                append(' ')
+                append(node.contentDescription?.toString().orEmpty())
+                append(' ')
+                node.parent?.let { append(collectSubtreeText(it)) }
+            }.lowercase(Locale.getDefault())
+
+            when {
+                task.title != null &&
+                    !task.filledFieldKeys.contains("title") &&
+                    (contextHint.contains("title") || contextHint.contains("i will") || contextHint.contains("do something")) -> {
+                    val hasSeparateIWill = rootTextLower.contains("i will") &&
+                        !contextHint.contains("placeholder") &&
+                        !getHintTextLower(node).startsWith("i will")
+                    val value = if (hasSeparateIWill && !task.titleWithoutIWill.isNullOrBlank()) {
+                        task.titleWithoutIWill
+                    } else {
+                        task.title
+                    }
+                    setBrowserOrNativeText(node, value, currentPkg)
+                    task.filledFieldKeys.add("title")
+                    filledAnyNow = true
+                }
+                task.tags.isNotEmpty() &&
+                    !task.filledFieldKeys.contains("tags") &&
+                    (contextHint.contains("tag") || contextHint.contains("keyword")) -> {
+                    val isBrowser = isBrowserPackage(currentPkg)
+                    if (isBrowser && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && task.nextTagIndex < task.tags.size) {
+                        val singleTag = task.tags[task.nextTagIndex]
+                        setBrowserOrNativeText(node, singleTag, currentPkg)
+                        node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+                        task.nextTagIndex++
+                        if (task.nextTagIndex >= task.tags.size) {
+                            task.filledFieldKeys.add("tags")
+                        }
+                    } else {
+                        setBrowserOrNativeText(node, task.tags.joinToString(", "), currentPkg)
+                        task.filledFieldKeys.add("tags")
+                    }
+                    filledAnyNow = true
+                }
+                task.description != null &&
+                    !task.filledFieldKeys.contains("desc") &&
+                    (contextHint.contains("description") || contextHint.contains("about") || contextHint.contains("briefly")) -> {
+                    setBrowserOrNativeText(node, task.description, currentPkg)
+                    task.filledFieldKeys.add("desc")
+                    filledAnyNow = true
+                }
+                !task.filledFieldKeys.contains("msg") &&
+                    (contextHint.contains("message") ||
+                        contextHint.contains("reply") ||
+                        contextHint.contains("deliver") ||
+                        contextHint.contains("note") ||
+                        contextHint.contains("type") ||
+                        (!task.isGigPack && (editableNodes.size == 1 || node.isFocused))) -> {
+                    setBrowserOrNativeText(node, task.fallbackMessage, currentPkg)
+                    task.filledFieldKeys.add("msg")
+                    filledAnyNow = true
+                }
+            }
+        }
+
+        if (filledAnyNow) {
+            val nextClipboardValue = when {
+                task.isGigPack && !task.filledFieldKeys.contains("tags") && task.tags.isNotEmpty() ->
+                    task.tags.joinToString(", ")
+                task.isGigPack && !task.filledFieldKeys.contains("desc") && !task.description.isNullOrBlank() ->
+                    task.description
+                else -> task.fallbackMessage
+            }
+            copyToSystemClipboard(nextClipboardValue)
+        }
+
+        val allGigFieldsDone = task.isGigPack &&
+            (task.title == null || task.filledFieldKeys.contains("title")) &&
+            (task.tags.isEmpty() || task.filledFieldKeys.contains("tags")) &&
+            (task.description == null || task.filledFieldKeys.contains("desc"))
+        val replyDone = !task.isGigPack && task.filledFieldKeys.contains("msg")
+
+        if (allGigFieldsDone || replyDone) {
+            AccessibilityAutomationBridge.markTaskDone("ফাইভারে সব লেখা বসিয়ে দিয়েছি!")
+        } else if (now < task.effectiveExpiresAtMs()) {
+            scheduleTaskEvaluation(if (filledAnyNow) 1_400L else 600L)
+        } else {
+            AccessibilityAutomationBridge.markTaskDone()
+        }
+    }
+
+    private fun isBrowserPackage(pkg: String): Boolean {
+        val lower = pkg.lowercase(Locale.US)
+        return lower.contains("chrome") ||
+            lower.contains("browser") ||
+            lower.contains("firefox") ||
+            lower.contains("opera") ||
+            lower.contains("brave") ||
+            lower.contains("emmx") ||
+            lower.contains("duckduckgo")
+    }
+
+    private fun copyToSystemClipboard(text: String) {
+        if (text.isBlank()) return
+        runCatching {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText("Bondhu Fiverr Field", text))
+        }
+    }
+
+    private fun setBrowserOrNativeText(node: AccessibilityNodeInfo, text: String, currentPkg: String) {
+        node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        val setOk = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        val isBrowser = isBrowserPackage(currentPkg)
+        if (!setOk || isBrowser) {
+            runCatching { node.refresh() }
+            val currentText = node.text?.toString().orEmpty().trim()
+            val prefix = text.trim().take(12)
+            if (prefix.isNotEmpty() && !currentText.startsWith(prefix, ignoreCase = true)) {
+                copyToSystemClipboard(text)
+                node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            }
         }
     }
 

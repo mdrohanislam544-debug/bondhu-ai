@@ -10,6 +10,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -110,7 +112,9 @@ fun ChatConversationFeed(
     onShowNotice: (String) -> Unit,
     modifier: Modifier = Modifier,
     actionBanner: ActionBannerState? = null,
-    onDismissActionBanner: () -> Unit = {}
+    onDismissActionBanner: () -> Unit = {},
+    onAutoFillFiverr: (String) -> Unit = {},
+    onOpenAccessibilitySettings: () -> Unit = {}
 ) {
     val listState = rememberLazyListState()
     val bondhuColors = LocalBondhuColors.current
@@ -133,6 +137,7 @@ fun ChatConversationFeed(
         ActionStatusBanner(
             banner = actionBanner,
             onDismiss = onDismissActionBanner,
+            onOpenAccessibilitySettings = onOpenAccessibilitySettings,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
         )
 
@@ -279,6 +284,7 @@ fun ChatConversationFeed(
                     onToggleSpeak = { onToggleSpeakTurn(turn.id, turn.text) },
                     onStopSpeaking = onStopSpeaking,
                     onShowNotice = onShowNotice,
+                    onAutoFillFiverr = onAutoFillFiverr,
                     isLatestAssistant = turn.id == lastAssistantTurnId
                 )
             }
@@ -295,6 +301,7 @@ private fun ChatMessageBubble(
     onToggleSpeak: () -> Unit,
     onStopSpeaking: () -> Unit,
     onShowNotice: (String) -> Unit,
+    onAutoFillFiverr: (String) -> Unit,
     isLatestAssistant: Boolean
 ) {
     val bondhuColors = LocalBondhuColors.current
@@ -470,7 +477,9 @@ private fun ChatMessageBubble(
                         color = bondhuColors.cardBorder.copy(alpha = 0.7f)
                     )
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -494,6 +503,13 @@ private fun ChatMessageBubble(
                                 imagePath = imagePath,
                                 onShowNotice = onShowNotice,
                                 testTag = "save_image_${turn.id}"
+                            )
+                        }
+
+                        if (turn.text.isNotBlank() && com.example.ai.isFiverrContentTurn(turn.text)) {
+                            AutoFillFiverrPillButton(
+                                onClick = { onAutoFillFiverr(turn.text) },
+                                testTag = if (isLatestAssistant) "auto_fill_fiverr_button" else "auto_fill_fiverr_${turn.id}"
                             )
                         }
                     }
@@ -741,7 +757,10 @@ private fun CodeBlockCard(
                 fontFamily = FontFamily.Monospace
             ),
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(12.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(12.dp)
         )
     }
 }
@@ -833,6 +852,38 @@ private fun SpeakTogglePillButton(
             ),
             style = MaterialTheme.typography.labelMedium,
             color = tint
+        )
+    }
+}
+
+@Composable
+private fun AutoFillFiverrPillButton(
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val bondhuColors = LocalBondhuColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(50))
+            .background(bondhuColors.mintContainer)
+            .border(1.dp, MintTeal.copy(alpha = 0.55f), RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .testTag(testTag)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.PlayArrow,
+            contentDescription = stringResource(R.string.auto_fill_fiverr_label),
+            tint = MintTeal,
+            modifier = Modifier.size(15.dp)
+        )
+        Text(
+            text = stringResource(R.string.auto_fill_fiverr_label),
+            style = MaterialTheme.typography.labelMedium,
+            color = MintTeal
         )
     }
 }
@@ -979,7 +1030,8 @@ fun ConversationHistorySheet(
 fun ActionStatusBanner(
     banner: ActionBannerState?,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenAccessibilitySettings: () -> Unit = {}
 ) {
     val bondhuColors = LocalBondhuColors.current
 
@@ -991,6 +1043,7 @@ fun ActionStatusBanner(
     ) {
         val current = banner ?: return@AnimatedVisibility
         val isNotFound = current.type == ActionBannerType.NOT_FOUND
+        val needsAccessibilityButton = current.message.contains("Accessibility", ignoreCase = true)
         val accent = if (isNotFound) bondhuColors.hudDangerRed else bondhuColors.hudCyan
         val bgColor = if (isNotFound) {
             bondhuColors.hudDangerRed.copy(alpha = 0.16f)
@@ -1052,6 +1105,21 @@ fun ActionStatusBanner(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.testTag("action_status_message")
                 )
+            }
+
+            if (needsAccessibilityButton) {
+                TextButton(
+                    onClick = onOpenAccessibilitySettings,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("banner_open_accessibility_button")
+                ) {
+                    Text(
+                        text = stringResource(R.string.open_settings_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = accent
+                    )
+                }
             }
 
             IconButton(

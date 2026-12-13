@@ -40,8 +40,10 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Image
@@ -50,6 +52,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Storefront
@@ -523,6 +526,34 @@ private fun QuickActionChipsRow(
             highlighted = alwaysListeningEnabled,
             onClick = onToggleAlwaysListenClick,
             testTag = "chip_always_listen"
+        )
+        ActionChipItem(
+            label = stringResource(R.string.chip_fiverr_auto_gig),
+            icon = Icons.Rounded.AutoAwesome,
+            iconTint = MintTeal,
+            onClick = { onQuickActionClick(QuickActionType.FIVERR_AUTO_GIG) },
+            testTag = "chip_fiverr_auto_gig"
+        )
+        ActionChipItem(
+            label = stringResource(R.string.chip_fiverr_client_reply),
+            icon = Icons.Rounded.Forum,
+            iconTint = KoreanCobalt,
+            onClick = { onQuickActionClick(QuickActionType.FIVERR_CLIENT_REPLY) },
+            testTag = "chip_fiverr_client_reply"
+        )
+        ActionChipItem(
+            label = stringResource(R.string.chip_fiverr_free_app),
+            icon = Icons.Rounded.Code,
+            iconTint = MintTeal,
+            onClick = { onQuickActionClick(QuickActionType.FIVERR_FREE_APP_CODE) },
+            testTag = "chip_fiverr_free_app"
+        )
+        ActionChipItem(
+            label = stringResource(R.string.chip_fiverr_delivery),
+            icon = Icons.Rounded.RocketLaunch,
+            iconTint = KoreanCobalt,
+            onClick = { onQuickActionClick(QuickActionType.FIVERR_DELIVERY_PACK) },
+            testTag = "chip_fiverr_delivery"
         )
         ActionChipItem(
             label = stringResource(R.string.chip_create_image),

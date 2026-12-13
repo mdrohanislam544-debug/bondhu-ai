@@ -11,8 +11,15 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.ai.BondhuAiRepository
 import com.example.ai.ChatTurn
+import com.example.ai.FiverrAutoFillSessionStore
+import com.example.ai.FiverrWorkflowMode
 import com.example.ai.OfflineBrainEngine
 import com.example.ai.OfflineBrainResult
+import com.example.ai.buildFiverrSpokenSummaryBn
+import com.example.ai.detectFiverrScreenFillRequest
+import com.example.ai.detectFiverrWorkflowMode
+import com.example.ai.extractFiverrAutoFillPack
+import com.example.ai.isFiverrContentTurn
 import com.example.ai.isImageEditOrCombineRequest
 import com.example.ai.isImageGenerationRequest
 import com.example.control.AccessibilityAutomationBridge
@@ -1268,13 +1275,90 @@ class BondhuViewModel(
             QuickActionType.OPEN_FACEBOOK -> sendMessage("Open Facebook")
             QuickActionType.OPEN_INSTAGRAM -> sendMessage("Open Instagram")
             QuickActionType.GOOGLE_LOCATION -> sendMessage("আমার মোবাইলের গুগল লোকেশন চালু করো")
-            QuickActionType.WRITE_APP_WEB_CODE ->
-                sendMessage("I want to build an app or website. Please guide me and help me write clean, complete, ready-to-use code.")
+            QuickActionType.FIVERR_AUTO_GIG -> {
+                _isFullChatVisible.value = true
+                val topic = _inputText.value.trim()
+                if (topic.isNotEmpty()) _inputText.value = ""
+                val prompt = if (topic.isNotEmpty()) {
+                    "Auto Gig for service: $topic"
+                } else {
+                    "Auto Gig: Complete Fiverr Gig pack for building Custom AI Web Apps & Modern Landing Pages using 100% Free Stack (HTML5/JS, Gemini Free Tier & Vercel/GitHub Pages)"
+                }
+                sendMessage(prompt)
+            }
+            QuickActionType.FIVERR_CLIENT_REPLY -> onFiverrClientReplyChipClicked(clipboardText = null)
+            QuickActionType.FIVERR_FREE_APP_CODE,
+            QuickActionType.WRITE_APP_WEB_CODE -> {
+                _isFullChatVisible.value = true
+                val topic = _inputText.value.trim()
+                if (topic.isNotEmpty()) _inputText.value = ""
+                val prompt = if (topic.isNotEmpty()) {
+                    "Free App Code — Build 100% complete working single-file HTML5/CSS3/Vanilla JS app for: $topic"
+                } else {
+                    "Free App Code — Build a 100% complete, working single-file HTML5/CSS3/Vanilla JS Client Dashboard & AI Lead Generator Web App with 100% free hosting & Fiverr Delivery Message"
+                }
+                sendMessage(prompt)
+            }
+            QuickActionType.FIVERR_DELIVERY_PACK -> {
+                _isFullChatVisible.value = true
+                val topic = _inputText.value.trim()
+                if (topic.isNotEmpty()) _inputText.value = ""
+                val prompt = if (topic.isNotEmpty()) {
+                    "Delivery Msg & 3-Step Free Hosting Guide for project: $topic"
+                } else {
+                    "Delivery Msg: Ready-to-send Fiverr Order Delivery Message and 3-step free deployment instructions (Vercel / GitHub Pages / Android APK)"
+                }
+                sendMessage(prompt)
+            }
             QuickActionType.BUSINESS_ADVICE ->
                 sendMessage("I want practical smart business advice for growing profits, calculating daily profit and loss, and getting more customers.")
             QuickActionType.CREATE_IMAGE,
             QuickActionType.ANALYZE_PHOTO,
             QuickActionType.ALWAYS_LISTEN -> Unit // Handled directly in BondhuScreen
+        }
+    }
+
+    fun onFiverrClientReplyChipClicked(clipboardText: String?) {
+        _isFullChatVisible.value = true
+        val typed = _inputText.value.trim()
+        if (typed.isNotEmpty()) {
+            _inputText.value = ""
+            sendMessage("Client Reply for this client message:\n$typed")
+            return
+        }
+        val clipped = clipboardText?.trim().orEmpty()
+        val isApiKeyNoise = clipped.startsWith("AIza") || clipped.startsWith("sk_") || clipped.length < 15
+        if (clipped.isNotEmpty() && !isApiKeyNoise) {
+            sendMessage("Client Reply for this client message:\n${clipped.take(1800)}")
+        } else {
+            sendMessage("Client Reply: Draft a psychology-backed, deal-closing Fiverr seller proposal & buyer reply for a custom website/AI web app project with 0 placeholders")
+        }
+    }
+
+    fun autoFillFiverrFromTurn(turnText: String) {
+        val clean = turnText.trim()
+        if (clean.isEmpty()) return
+        val activeSettings = uiState.value.settings
+        val pack = extractFiverrAutoFillPack(clean)
+        val isBengali = Regex("[\\u0980-\\u09FF]").containsMatchIn(clean) || true
+        val res = phoneActionHandler.startFiverrAutoFill(pack, isBengali = isBengali)
+        val bannerType = if (res.status == ActionExecutionStatus.STARTED) {
+            ActionBannerType.STARTED
+        } else {
+            ActionBannerType.NOT_FOUND
+        }
+        showActionBanner(
+            type = bannerType,
+            title = res.actionTitle.ifBlank { "Fiverr Auto-Fill" },
+            message = res.confirmationMessage
+        )
+        _transientNotice.value = res.confirmationMessage
+        if (activeSettings.voiceRepliesEnabled) {
+            voiceController.speak(
+                text = res.confirmationMessage,
+                speechRate = activeSettings.speechRate,
+                preferMaleVoice = activeSettings.preferMaleVoice
+            )
         }
     }
 
@@ -1450,7 +1534,44 @@ class BondhuViewModel(
             return
         }
 
-        // 1. Check for local Phone Control + MFS Commands when no image is attached
+        // 1. Check for Fiverr Screen Auto-Fill / "do it yourself on screen" requests
+        if (attachedPath.isNullOrBlank() && detectFiverrScreenFillRequest(cleanPrompt)) {
+            val existingFiverrTurn = uiState.value.turns.lastOrNull {
+                !it.isUser && isFiverrContentTurn(it.text) && !it.text.contains("দুঃখিত")
+            }
+            val existingPack = existingFiverrTurn?.let { extractFiverrAutoFillPack(it.text) }
+            val asksForNewAppGig = (cleanPrompt.contains("অ্যাপ") || cleanPrompt.contains("app", ignoreCase = true)) &&
+                (existingPack == null || !existingPack.isGigPack)
+
+            if (existingPack != null && !asksForNewAppGig) {
+                FiverrAutoFillSessionStore.update(existingPack)
+                val res = phoneActionHandler.startFiverrAutoFill(existingPack, isBengali = true)
+                showActionBanner(
+                    type = if (res.status == ActionExecutionStatus.STARTED) ActionBannerType.STARTED else ActionBannerType.NOT_FOUND,
+                    title = res.actionTitle.ifBlank { "Fiverr Auto-Fill" },
+                    message = res.confirmationMessage
+                )
+                saveAndSpeakSimpleReply(
+                    userText = cleanPrompt,
+                    assistantText = res.confirmationMessage,
+                    activeSettings = activeSettings,
+                    restartAfter = true
+                )
+                return
+            } else if (networkChecker.isConnected()) {
+                val autoGigPrompt = "Auto Gig: Complete Fiverr Gig pack for this app/service ($cleanPrompt) using 100% Free Stack"
+                continueWithGeminiRequest(
+                    cleanPrompt = autoGigPrompt,
+                    attachedPath = null,
+                    apiKey = settingsRepository.getGeminiApiKey(),
+                    activeSettings = activeSettings,
+                    visualSource = VisualInputSource.ATTACHMENT,
+                    autoFillAfterGeneration = true
+                )
+                return
+            }
+        }
+
         if (attachedPath.isNullOrBlank()) {
             val isReturnCmd = com.example.control.isReturnToBondhuCommand(cleanPrompt)
             val isBengaliCmd = Regex("[\\u0980-\\u09FF]").containsMatchIn(cleanPrompt)
@@ -1629,13 +1750,17 @@ class BondhuViewModel(
 
         // 2. Local Offline Brain (Notes, Ledger, Math, Device Status, Teachable Knowledge, Offline Fallback)
         if (attachedPath.isNullOrBlank()) {
-            val treatAsOffline = !isConnected || apiKey.isBlank()
+            val fiverrMode = detectFiverrWorkflowMode(cleanPrompt)
             viewModelScope.launch {
-                val brainResult = withContext(Dispatchers.IO) {
-                    offlineBrainEngine.handleLocalQueryOrCommand(
-                        rawPrompt = cleanPrompt,
-                        isConnected = !treatAsOffline
-                    )
+                val brainResult = if (fiverrMode == FiverrWorkflowMode.NONE) {
+                    withContext(Dispatchers.IO) {
+                        offlineBrainEngine.handleLocalQueryOrCommand(
+                            rawPrompt = cleanPrompt,
+                            isConnected = isConnected
+                        )
+                    }
+                } else {
+                    OfflineBrainResult.NotHandled
                 }
                 when (brainResult) {
                     is OfflineBrainResult.Answered -> {
@@ -1648,12 +1773,7 @@ class BondhuViewModel(
                         )
                     }
                     OfflineBrainResult.NotHandled -> {
-                        if (apiKey.isBlank()) {
-                            _aiState.value = AiRequestState.Idle
-                            _transientNotice.value = MISSING_API_KEY_MESSAGE
-                            _settingsPromptMessage.value = MISSING_API_KEY_MESSAGE
-                            _showSettingsDialog.value = true
-                        } else if (!isConnected) {
+                        if (!isConnected) {
                             _aiState.value = AiRequestState.Idle
                             _transientNotice.value = OFFLINE_BANNER_MESSAGE
                             _lastFailedPrompt.value = cleanPrompt
@@ -1719,7 +1839,8 @@ class BondhuViewModel(
         apiKey: String,
         activeSettings: BondhuSettings,
         visualSource: VisualInputSource = VisualInputSource.ATTACHMENT,
-        attachedPaths: List<String> = emptyList()
+        attachedPaths: List<String> = emptyList(),
+        autoFillAfterGeneration: Boolean = false
     ) {
         val effectiveAttachedPaths = buildList {
             if (!attachedPath.isNullOrBlank()) add(attachedPath)
@@ -1821,6 +1942,21 @@ class BondhuViewModel(
                         } else {
                             null
                         }
+                    } else if (tag.equals("AUTO_FILL_FIVERR", ignoreCase = true)) {
+                        val sourceText = if (isFiverrContentTurn(parsed.cleanText)) {
+                            parsed.cleanText
+                        } else {
+                            uiState.value.turns.lastOrNull { !it.isUser && isFiverrContentTurn(it.text) }?.text
+                                ?: parsed.cleanText
+                        }
+                        val pack = extractFiverrAutoFillPack(sourceText)
+                        val res = phoneActionHandler.startFiverrAutoFill(pack, isBengali = isBengali)
+                        showActionBanner(
+                            type = if (res.status == ActionExecutionStatus.STARTED) ActionBannerType.STARTED else ActionBannerType.NOT_FOUND,
+                            title = res.actionTitle.ifBlank { "Fiverr Auto-Fill" },
+                            message = res.confirmationMessage
+                        )
+                        res.confirmationMessage
                     } else {
                         phoneActionHandler.executeAiActionTag(tag, arg, isBengali)?.also { msg ->
                             val isMissing = msg.contains("পাওয়া যায়নি") || msg.contains("not found", ignoreCase = true)
@@ -1832,11 +1968,32 @@ class BondhuViewModel(
                         }
                     }
                 }
+                val alreadyTriggeredAutoFill = effectiveActions.any { it.first.equals("AUTO_FILL_FIVERR", ignoreCase = true) }
+                val autoFillExtraNotice = if (autoFillAfterGeneration && !alreadyTriggeredAutoFill && parsed.cleanText.isNotBlank()) {
+                    val generatedPack = extractFiverrAutoFillPack(parsed.cleanText)
+                    FiverrAutoFillSessionStore.update(generatedPack)
+                    val res = phoneActionHandler.startFiverrAutoFill(generatedPack, isBengali = isBengali)
+                    showActionBanner(
+                        type = if (res.status == ActionExecutionStatus.STARTED) ActionBannerType.STARTED else ActionBannerType.NOT_FOUND,
+                        title = res.actionTitle.ifBlank { "Fiverr Auto-Fill" },
+                        message = res.confirmationMessage
+                    )
+                    res.confirmationMessage
+                } else {
+                    if (isFiverrContentTurn(parsed.cleanText) || detectFiverrWorkflowMode(cleanPrompt) != FiverrWorkflowMode.NONE) {
+                        FiverrAutoFillSessionStore.update(extractFiverrAutoFillPack(parsed.cleanText))
+                    }
+                    null
+                }
                 val finalBody = buildString {
                     append(parsed.cleanText)
                     if (actionConfirmations.isNotEmpty()) {
                         if (isNotEmpty()) append("\n\n")
                         append(actionConfirmations.joinToString("\n"))
+                    }
+                    if (!autoFillExtraNotice.isNullOrBlank()) {
+                        if (isNotEmpty()) append("\n\n")
+                        append(autoFillExtraNotice)
                     }
                 }.trim()
 
@@ -1874,10 +2031,15 @@ class BondhuViewModel(
                     }
 
                     if (activeSettings.voiceRepliesEnabled) {
-                        val spokenText = if (sanitizeForTts(finalBody).isBlank() && finalBody.contains("```")) {
-                            "তোমার জন্য কোডটি লিখে দিয়েছি।"
-                        } else {
-                            finalBody
+                        val detectedFiverrMode = detectFiverrWorkflowMode(cleanPrompt)
+                        val spokenText = when {
+                            detectedFiverrMode != FiverrWorkflowMode.NONE ->
+                                buildFiverrSpokenSummaryBn(detectedFiverrMode)
+                            finalBody.contains("```") ->
+                                buildFiverrSpokenSummaryBn(FiverrWorkflowMode.NONE)
+                            sanitizeForTts(finalBody).isBlank() ->
+                                "তোমার জন্য কোডটি লিখে দিয়েছি।"
+                            else -> finalBody
                         }
                         _activeSpeakingTurnId.value = assistantTurnId
                         voiceController.speak(
@@ -2622,5 +2784,9 @@ enum class QuickActionType {
     OPEN_FACEBOOK,
     OPEN_INSTAGRAM,
     WRITE_APP_WEB_CODE,
-    BUSINESS_ADVICE
+    BUSINESS_ADVICE,
+    FIVERR_AUTO_GIG,
+    FIVERR_CLIENT_REPLY,
+    FIVERR_FREE_APP_CODE,
+    FIVERR_DELIVERY_PACK
 }
