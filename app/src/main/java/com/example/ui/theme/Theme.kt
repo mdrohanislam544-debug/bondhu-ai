@@ -33,6 +33,11 @@ data class BondhuExtendedColors(
     val hudGridLine: Color,
     val hudPanelBg: Color,
     val hudHeaderGreen: Color,
+    val gradientTop: Color,
+    val gradientMid: Color,
+    val gradientBottom: Color,
+    val glassSurface: Color,
+    val glassBorder: Color,
     val isDark: Boolean
 )
 
@@ -56,6 +61,11 @@ val LocalBondhuColors = staticCompositionLocalOf {
         hudGridLine = CyberGridLine,
         hudPanelBg = CyberPanelSurface,
         hudHeaderGreen = CyberTopGreen,
+        gradientTop = PremiumOceanStart,
+        gradientMid = PremiumOceanMid,
+        gradientBottom = PremiumOceanEnd,
+        glassSurface = PremiumGlassSurface,
+        glassBorder = PremiumGlassBorder,
         isDark = true
     )
 }
@@ -127,7 +137,7 @@ fun BondhuAiTheme(
         BondhuExtendedColors(
             canvasBackground = DarkCanvasBackground,
             cardSurface = DarkCardSurface,
-            cardBorder = DarkHairlineBorder,
+            cardBorder = PremiumGlassBorder,
             userBubbleBackground = KoreanCobaltTintDark,
             userBubbleBorder = CyberCyan.copy(alpha = 0.42f),
             textMuted = DarkTextMuted,
@@ -141,8 +151,13 @@ fun BondhuAiTheme(
             hudSilver = CyberSilver,
             hudDangerRed = CyberDangerRed,
             hudGridLine = CyberGridLine,
-            hudPanelBg = CyberPanelSurface.copy(alpha = 0.90f),
+            hudPanelBg = CyberPanelSurface.copy(alpha = 0.94f),
             hudHeaderGreen = CyberTopGreen,
+            gradientTop = PremiumOceanStart,
+            gradientMid = PremiumOceanMid,
+            gradientBottom = PremiumOceanEnd,
+            glassSurface = PremiumGlassSurface,
+            glassBorder = PremiumGlassBorder,
             isDark = true
         )
     } else {
@@ -165,6 +180,11 @@ fun BondhuAiTheme(
             hudGridLine = Color(0xFFC5DCE6),
             hudPanelBg = LightCardSurface.copy(alpha = 0.94f),
             hudHeaderGreen = Color(0xFF16A34A),
+            gradientTop = Color(0xFFEAF4F8),
+            gradientMid = Color(0xFFF3F8FB),
+            gradientBottom = Color(0xFFFFFFFF),
+            glassSurface = LightCardSurface.copy(alpha = 0.88f),
+            glassBorder = LightHairlineBorder,
             isDark = false
         )
     }

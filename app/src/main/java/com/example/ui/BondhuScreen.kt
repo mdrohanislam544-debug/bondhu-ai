@@ -563,7 +563,7 @@ fun BondhuScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             DualCameraScreenBar(
@@ -586,8 +586,8 @@ fun BondhuScreen(
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 14.dp, vertical = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
 
                         if (uiState.isLiveCameraActive) {
@@ -615,6 +615,33 @@ fun BondhuScreen(
                             banner = uiState.actionBanner,
                             onDismiss = viewModel::dismissActionBanner,
                             onOpenAccessibilitySettings = viewModel::openAccessibilitySettings
+                        )
+
+                        CircuitHubSection(
+                            orbMode = uiState.orbMode,
+                            pulseSpeed = uiState.settings.orbPulseSpeed,
+                            audioLevel = uiState.audioLevel,
+                            personaMode = uiState.settings.avatarPersonaMode,
+                            alwaysListeningEnabled = uiState.settings.alwaysListeningEnabled,
+                            onSelectPersona = viewModel::setAvatarPersonaMode,
+                            onOrbClick = {
+                                viewModel.onOrbClicked(
+                                    hasRecordPermission = hasRecordPermission(),
+                                    onRequestPermission = requestMicPermission,
+                                    onFallbackToSystemDialog = launchSystemSpeechDialog
+                                )
+                            },
+                            onStopStartAiClick = handleStopOrStartAi,
+                            onQuickLiveClick = {
+                                viewModel.toggleAlwaysListening(
+                                    hasRecordPermission = hasRecordPermission(),
+                                    onRequestPermission = requestMicPermission
+                                )
+                            },
+                            onMemoryClick = { viewModel.openToolsVault(0) },
+                            onChatClick = { viewModel.setFullChatVisible(true) },
+                            onSoulClick = { showSoulSheet = true },
+                            onSettingClick = { viewModel.openSettings() }
                         )
 
                         TranscriptHudPanel(
@@ -670,33 +697,6 @@ fun BondhuScreen(
                                 onDismiss = viewModel::dismissPendingMfsPayment
                             )
                         }
-
-                        CircuitHubSection(
-                            orbMode = uiState.orbMode,
-                            pulseSpeed = uiState.settings.orbPulseSpeed,
-                            audioLevel = uiState.audioLevel,
-                            personaMode = uiState.settings.avatarPersonaMode,
-                            alwaysListeningEnabled = uiState.settings.alwaysListeningEnabled,
-                            onSelectPersona = viewModel::setAvatarPersonaMode,
-                            onOrbClick = {
-                                viewModel.onOrbClicked(
-                                    hasRecordPermission = hasRecordPermission(),
-                                    onRequestPermission = requestMicPermission,
-                                    onFallbackToSystemDialog = launchSystemSpeechDialog
-                                )
-                            },
-                            onStopStartAiClick = handleStopOrStartAi,
-                            onQuickLiveClick = {
-                                viewModel.toggleAlwaysListening(
-                                    hasRecordPermission = hasRecordPermission(),
-                                    onRequestPermission = requestMicPermission
-                                )
-                            },
-                            onMemoryClick = { viewModel.openToolsVault(0) },
-                            onChatClick = { viewModel.setFullChatVisible(true) },
-                            onSoulClick = { showSoulSheet = true },
-                            onSettingClick = { viewModel.openSettings() }
-                        )
 
                         VaultQuickLaunchStrip(
                             notesCount = offlineNotes.size,

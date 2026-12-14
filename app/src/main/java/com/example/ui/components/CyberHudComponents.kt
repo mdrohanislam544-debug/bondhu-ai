@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -48,6 +49,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.StopCircle
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -124,51 +127,46 @@ fun CyberGridBackground(
     modifier: Modifier = Modifier
 ) {
     val bondhuColors = LocalBondhuColors.current
-    val gridColor = bondhuColors.hudGridLine
     val cyanGlow = bondhuColors.hudCyan
-    val headerGlow = bondhuColors.hudHeaderGreen
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(bondhuColors.canvasBackground)
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            // Top tactical emerald glow wash
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.0f to headerGlow.copy(alpha = if (bondhuColors.isDark) 0.24f else 0.10f),
-                        0.18f to headerGlow.copy(alpha = if (bondhuColors.isDark) 0.08f else 0.03f),
-                        0.38f to Color.Transparent
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        bondhuColors.gradientTop,
+                        bondhuColors.gradientMid,
+                        bondhuColors.gradientBottom
                     )
                 )
             )
-
-            // Center-right cyan ambient hologram glow
-            val glowCenter = Offset(size.width * 0.68f, size.height * 0.45f)
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            // Subtle soft ambient cyan mist behind the hero & glass cards
+            val glowCenter = Offset(size.width * 0.72f, size.height * 0.24f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        cyanGlow.copy(alpha = if (bondhuColors.isDark) 0.14f else 0.06f),
+                        cyanGlow.copy(alpha = if (bondhuColors.isDark) 0.11f else 0.06f),
                         Color.Transparent
                     ),
                     center = glowCenter,
-                    radius = size.minDimension * 0.62f
+                    radius = size.minDimension * 0.70f
                 ),
-                radius = size.minDimension * 0.62f,
+                radius = size.minDimension * 0.70f,
                 center = glowCenter
             )
 
-            // Orthogonal blueprint grid lines
-            val spacing = 30.dp.toPx()
-            val lineAlpha = if (bondhuColors.isDark) 0.58f else 0.45f
-            val strokePx = 0.85.dp.toPx()
+            // Whisper-thin architectural grid lines for depth without visual clutter
+            val spacing = 36.dp.toPx()
+            val lineAlpha = if (bondhuColors.isDark) 0.08f else 0.20f
+            val strokePx = 0.75.dp.toPx()
 
             var x = 0f
             while (x <= size.width) {
                 drawLine(
-                    color = gridColor.copy(alpha = lineAlpha),
+                    color = bondhuColors.hudGridLine.copy(alpha = lineAlpha),
                     start = Offset(x, 0f),
                     end = Offset(x, size.height),
                     strokeWidth = strokePx
@@ -179,7 +177,7 @@ fun CyberGridBackground(
             var y = 0f
             while (y <= size.height) {
                 drawLine(
-                    color = gridColor.copy(alpha = lineAlpha),
+                    color = bondhuColors.hudGridLine.copy(alpha = lineAlpha),
                     start = Offset(0f, y),
                     end = Offset(size.width, y),
                     strokeWidth = strokePx
@@ -212,14 +210,14 @@ fun CyberHudTopBar(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            bondhuColors.hudHeaderGreen.copy(alpha = if (bondhuColors.isDark) 0.88f else 0.88f),
-                            bondhuColors.hudHeaderGreen.copy(alpha = if (bondhuColors.isDark) 0.42f else 0.62f),
-                            bondhuColors.canvasBackground.copy(alpha = 0.0f)
+                            bondhuColors.gradientTop.copy(alpha = 0.94f),
+                            bondhuColors.gradientTop.copy(alpha = 0.55f),
+                            Color.Transparent
                         )
                     )
                 )
                 .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             // Left slot: HUD Back button when in Full Chat, else Live Mic Pill
             if (isFullChatVisible) {
@@ -436,21 +434,16 @@ private fun HudActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val bondhuColors = LocalBondhuColors.current
+    val cardShape = RoundedCornerShape(16.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
-            .heightIn(min = 50.dp)
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        accentColor.copy(alpha = 0.14f),
-                        panelColor
-                    )
-                )
-            )
-            .border(1.2.dp, accentColor.copy(alpha = 0.72f), shape)
+            .heightIn(min = 48.dp)
+            .clip(cardShape)
+            .background(bondhuColors.glassSurface)
+            .border(1.dp, accentColor.copy(alpha = 0.42f), cardShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 9.dp)
     ) {
@@ -492,15 +485,15 @@ fun VoiceGenderSwitchBar(
     onVoiceStatusClick: (() -> Unit)? = null
 ) {
     val bondhuColors = LocalBondhuColors.current
-    val chamferShape = rememberHudChamferShape(10.dp)
+    val glassShape = RoundedCornerShape(16.dp)
     val activeAccent = if (isMaleVoice) bondhuColors.hudGreen else bondhuColors.hudCyan
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(chamferShape)
-            .background(bondhuColors.hudPanelBg)
-            .border(1.dp, activeAccent.copy(alpha = 0.62f), chamferShape)
+            .clip(glassShape)
+            .background(bondhuColors.glassSurface)
+            .border(1.dp, bondhuColors.glassBorder, glassShape)
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .testTag("voice_gender_bar"),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -623,7 +616,7 @@ fun TranscriptHudPanel(
     modifier: Modifier = Modifier
 ) {
     val bondhuColors = LocalBondhuColors.current
-    val chamferShape = rememberHudChamferShape(12.dp)
+    val cardShape = RoundedCornerShape(20.dp)
 
     val statusBadge = when (orbMode) {
         OrbMode.LISTENING -> stringResource(R.string.status_listening)
@@ -644,18 +637,11 @@ fun TranscriptHudPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(chamferShape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        bondhuColors.hudPanelBg,
-                        bondhuColors.hudPanelBg.copy(alpha = 0.96f)
-                    )
-                )
-            )
-            .border(1.2.dp, bondhuColors.hudCyan.copy(alpha = 0.72f), chamferShape)
+            .clip(cardShape)
+            .background(bondhuColors.glassSurface)
+            .border(1.dp, bondhuColors.glassBorder, cardShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
             .testTag("transcript_hud_panel"),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
@@ -946,200 +932,190 @@ fun CircuitHubSection(
     modifier: Modifier = Modifier
 ) {
     val bondhuColors = LocalBondhuColors.current
-    val cardColors = listOf(
-        bondhuColors.hudCyan,
-        bondhuColors.hudAmber,
-        bondhuColors.hudGreen,
-        bondhuColors.hudSilver
-    )
+    val isAiActive = orbMode == OrbMode.LISTENING ||
+        orbMode == OrbMode.SPEAKING ||
+        orbMode == OrbMode.THINKING ||
+        alwaysListeningEnabled
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
+    val heroTitle = when (orbMode) {
+        OrbMode.LISTENING -> stringResource(R.string.hero_bondhu_listening)
+        OrbMode.THINKING -> stringResource(R.string.hero_bondhu_thinking)
+        OrbMode.SPEAKING -> stringResource(R.string.hero_bondhu_speaking)
+        OrbMode.ERROR, OrbMode.IDLE -> stringResource(R.string.hero_bondhu_ready)
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // PCB / Circuit Traces drawn cleanly behind the module cards & hologram ring
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val leftColEnd = size.width * 0.405f
-            val rightCenterX = size.width * 0.72f
-            val rightCenterY = size.height * 0.49f
-            val ringRadius = (size.width * 0.21f).coerceAtMost(size.height * 0.34f)
-            val targetX = (rightCenterX - ringRadius).coerceAtLeast(leftColEnd + 16.dp.toPx())
-
-            val startYFractions = listOf(0.13f, 0.375f, 0.62f, 0.865f)
-            val endYFractions = listOf(0.32f, 0.44f, 0.56f, 0.68f)
-            val elbowOffsets = listOf(0.28f, 0.46f, 0.46f, 0.28f)
-            val spanX = (targetX - leftColEnd).coerceAtLeast(12f)
-
-            startYFractions.forEachIndexed { idx, syFrac ->
-                val color = cardColors[idx]
-                val sy = size.height * syFrac
-                val ty = size.height * endYFractions[idx]
-                val elbowX = leftColEnd + spanX * elbowOffsets[idx]
-                val preTargetX = targetX - 6.dp.toPx()
-
-                val path = Path().apply {
-                    moveTo(leftColEnd - 4.dp.toPx(), sy)
-                    lineTo(elbowX, sy)
-                    lineTo(preTargetX, ty)
-                    lineTo(targetX + 4.dp.toPx(), ty)
-                }
-
-                // Soft outer trace glow
-                drawPath(
-                    path = path,
-                    color = color.copy(alpha = 0.30f),
-                    style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                )
-                // Crisp inner circuit wire
-                drawPath(
-                    path = path,
-                    color = color.copy(alpha = 0.94f),
-                    style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                )
-                // Terminal junction node at hologram ring
-                drawCircle(
-                    color = color.copy(alpha = 0.35f),
-                    radius = 5.dp.toPx(),
-                    center = Offset(targetX, ty)
-                )
-                drawCircle(
-                    color = color,
-                    radius = 2.8.dp.toPx(),
-                    center = Offset(targetX, ty)
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+        // Premium Glassmorphic Hero Container featuring Character Interface & Live Status
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 200.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .testTag("premium_hero_card"),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = bondhuColors.glassSurface),
+            border = BorderStroke(1.dp, bondhuColors.glassBorder)
         ) {
-            // Left Module Stack: MEMORY, CHAT, SOUL, SETTING
-            Column(
+            Row(
                 modifier = Modifier
-                    .weight(0.41f)
-                    .padding(vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                CircuitModuleCard(
-                    title = stringResource(R.string.hud_module_memory),
-                    icon = Icons.Rounded.Psychology,
-                    accentColor = bondhuColors.hudCyan,
-                    onClick = onMemoryClick,
-                    modifier = Modifier.testTag("module_memory")
-                )
-                CircuitModuleCard(
-                    title = stringResource(R.string.hud_module_chat),
-                    icon = Icons.Rounded.Forum,
-                    accentColor = bondhuColors.hudAmber,
-                    onClick = onChatClick,
-                    modifier = Modifier.testTag("module_chat")
-                )
-                CircuitModuleCard(
-                    title = stringResource(R.string.hud_module_soul),
-                    icon = Icons.Rounded.AutoAwesome,
-                    accentColor = bondhuColors.hudGreen,
-                    onClick = onSoulClick,
-                    modifier = Modifier.testTag("module_soul")
-                )
-                CircuitModuleCard(
-                    title = stringResource(R.string.hud_module_setting),
-                    icon = Icons.Rounded.Settings,
-                    accentColor = bondhuColors.hudSilver,
-                    onClick = onSettingClick,
-                    modifier = Modifier.testTag("module_setting")
-                )
-            }
-
-            Spacer(modifier = Modifier.weight(0.06f))
-
-            // Right Hologram Frame + Orb|Female|Male Selector + STOP/START AI
-            Column(
-                modifier = Modifier.weight(0.53f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                PersonaSelectorRow(
-                    selected = personaMode,
-                    onSelect = onSelectPersona
-                )
-
                 HologramAvatarFrame(
                     orbMode = orbMode,
                     pulseSpeed = pulseSpeed,
                     audioLevel = audioLevel,
                     personaMode = personaMode,
-                    onClick = onOrbClick
+                    onClick = onOrbClick,
+                    frameSize = 132.dp
                 )
 
-                val isAiActive = orbMode == OrbMode.LISTENING ||
-                    orbMode == OrbMode.SPEAKING ||
-                    orbMode == OrbMode.THINKING ||
-                    alwaysListeningEnabled
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val pillColor by animateColorAsState(
-                        targetValue = if (isAiActive) bondhuColors.hudDangerRed else bondhuColors.hudGreen,
-                        label = "stop_start_ai_color"
+                    PersonaSelectorRow(
+                        selected = personaMode,
+                        onSelect = onSelectPersona
                     )
+
+                    Text(
+                        text = heroTitle,
+                        color = if (bondhuColors.isDark) Color.White else MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("hero_status_title")
+                    )
+
+                    Text(
+                        text = stringResource(R.string.hero_bondhu_subtitle),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .background(pillColor.copy(alpha = 0.90f))
-                            .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(50))
-                            .clickable(role = Role.Button, onClick = onStopStartAiClick)
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                            .testTag("stop_start_ai_button")
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Box(
+                        val pillColor by animateColorAsState(
+                            targetValue = if (isAiActive) bondhuColors.hudDangerRed else bondhuColors.hudGreen,
+                            label = "stop_start_ai_color"
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(Color.White)
-                        )
-                        Text(
-                            text = stringResource(
-                                if (isAiActive) R.string.hud_stop_ai else R.string.hud_start_ai
-                            ),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.8.sp
-                            ),
-                            color = Color.White
-                        )
-                    }
-
-                    // Quick Always-On Live Mic toggle circle button
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .minimumInteractiveComponentSize()
-                            .clip(CircleShape)
-                            .background(
-                                if (alwaysListeningEnabled) bondhuColors.hudCyan
-                                else bondhuColors.hudPanelBg
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(50))
+                                .background(pillColor.copy(alpha = 0.90f))
+                                .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(50))
+                                .clickable(role = Role.Button, onClick = onStopStartAiClick)
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .testTag("stop_start_ai_button")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
                             )
-                            .border(1.4.dp, bondhuColors.hudCyan, CircleShape)
-                            .clickable(role = Role.Button, onClick = onQuickLiveClick)
-                            .testTag("hud_quick_live_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Hearing,
-                            contentDescription = stringResource(R.string.cd_toggle_always_listen),
-                            tint = if (alwaysListeningEnabled) Color.Black else bondhuColors.hudCyan,
-                            modifier = Modifier.size(20.dp)
-                        )
+                            Text(
+                                text = stringResource(
+                                    if (isAiActive) R.string.hud_stop_ai else R.string.hud_start_ai
+                                ),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.8.sp
+                                ),
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .background(
+                                    if (alwaysListeningEnabled) bondhuColors.hudCyan
+                                    else bondhuColors.glassSurface
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (alwaysListeningEnabled) bondhuColors.hudCyan else bondhuColors.glassBorder,
+                                    shape = CircleShape
+                                )
+                                .clickable(role = Role.Button, onClick = onQuickLiveClick)
+                                .testTag("hud_quick_live_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Hearing,
+                                contentDescription = stringResource(R.string.cd_toggle_always_listen),
+                                tint = if (alwaysListeningEnabled) Color.Black else bondhuColors.hudCyan,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
+        }
+
+        // Clean 2x2 Glass Quick Modules Grid (MEMORY, CHAT, SOUL, SETTING)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CircuitModuleCard(
+                title = stringResource(R.string.hud_module_memory),
+                icon = Icons.Rounded.Psychology,
+                accentColor = bondhuColors.hudCyan,
+                onClick = onMemoryClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("module_memory")
+            )
+            CircuitModuleCard(
+                title = stringResource(R.string.hud_module_chat),
+                icon = Icons.Rounded.Forum,
+                accentColor = bondhuColors.hudAmber,
+                onClick = onChatClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("module_chat")
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CircuitModuleCard(
+                title = stringResource(R.string.hud_module_soul),
+                icon = Icons.Rounded.AutoAwesome,
+                accentColor = bondhuColors.hudGreen,
+                onClick = onSoulClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("module_soul")
+            )
+            CircuitModuleCard(
+                title = stringResource(R.string.hud_module_setting),
+                icon = Icons.Rounded.Settings,
+                accentColor = bondhuColors.hudSilver,
+                onClick = onSettingClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("module_setting")
+            )
         }
     }
 }
@@ -1153,33 +1129,26 @@ private fun CircuitModuleCard(
     modifier: Modifier = Modifier
 ) {
     val bondhuColors = LocalBondhuColors.current
-    val chamferShape = rememberHudChamferShape(8.dp)
+    val glassShape = RoundedCornerShape(16.dp)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(chamferShape)
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        accentColor.copy(alpha = 0.24f),
-                        bondhuColors.hudPanelBg
-                    )
-                )
-            )
-            .border(1.2.dp, accentColor.copy(alpha = 0.85f), chamferShape)
+            .clip(glassShape)
+            .background(bondhuColors.glassSurface)
+            .border(1.dp, bondhuColors.glassBorder, glassShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(28.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(accentColor.copy(alpha = 0.22f))
-                .border(1.dp, accentColor.copy(alpha = 0.65f), RoundedCornerShape(7.dp))
+                .clip(RoundedCornerShape(8.dp))
+                .background(accentColor.copy(alpha = 0.20f))
+                .border(1.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
         ) {
             Icon(
                 imageVector = icon,
@@ -1188,12 +1157,12 @@ private fun CircuitModuleCard(
                 modifier = Modifier.size(16.dp)
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge.copy(
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.9.sp
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp
             ),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
@@ -1202,10 +1171,9 @@ private fun CircuitModuleCard(
         )
         Box(
             modifier = Modifier
-                .size(7.dp)
+                .size(6.dp)
                 .clip(CircleShape)
-                .background(Color.White)
-                .border(1.dp, accentColor, CircleShape)
+                .background(accentColor)
         )
     }
 }
@@ -1268,7 +1236,8 @@ private fun HologramAvatarFrame(
     pulseSpeed: OrbPulseSpeed,
     audioLevel: Float,
     personaMode: AvatarPersonaMode,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    frameSize: Dp = 158.dp
 ) {
     val bondhuColors = LocalBondhuColors.current
     val ringColor by animateColorAsState(
@@ -1305,7 +1274,6 @@ private fun HologramAvatarFrame(
         label = "hologram_pulse"
     )
 
-    val frameSize = 158.dp
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -1424,10 +1392,10 @@ fun BottomHudCardsRow(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(14.dp))
-                .background(bondhuColors.hudPanelBg)
-                .border(1.dp, bondhuColors.hudCyan.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                .padding(11.dp),
+                .clip(RoundedCornerShape(18.dp))
+                .background(bondhuColors.glassSurface)
+                .border(1.dp, bondhuColors.glassBorder, RoundedCornerShape(18.dp))
+                .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -1487,10 +1455,10 @@ fun BottomHudCardsRow(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(14.dp))
-                .background(bondhuColors.hudPanelBg)
-                .border(1.dp, bondhuColors.hudCyan.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                .padding(11.dp),
+                .clip(RoundedCornerShape(18.dp))
+                .background(bondhuColors.glassSurface)
+                .border(1.dp, bondhuColors.glassBorder, RoundedCornerShape(18.dp))
+                .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(

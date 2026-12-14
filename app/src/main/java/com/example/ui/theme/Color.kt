@@ -11,13 +11,20 @@ val CyberSilver = Color(0xFFD6E5EC)
 val CyberDangerRed = Color(0xFFE53935)
 val CyberTopGreen = Color(0xFF238636)
 
-val CyberCanvasBackground = Color(0xFF030C11)
-val CyberPanelSurface = Color(0xFF07151D)
-val CyberPanelElevated = Color(0xFF0B1E29)
-val CyberGridLine = Color(0xFF0D3542)
+// Premium Deep Ocean-Slate Glass Palette
+val PremiumOceanStart = Color(0xFF0F2027)
+val PremiumOceanMid = Color(0xFF203A43)
+val PremiumOceanEnd = Color(0xFF2C5364)
+val PremiumGlassSurface = Color(0x1AFFFFFF) // White.copy(alpha = 0.10f)
+val PremiumGlassBorder = Color(0x33FFFFFF)  // White.copy(alpha = 0.20f)
+
+val CyberCanvasBackground = PremiumOceanStart
+val CyberPanelSurface = Color(0xFF142A33)
+val CyberPanelElevated = Color(0xFF1B3641)
+val CyberGridLine = Color(0x22FFFFFF)
 val CyberTextPrimary = Color(0xFFEAF7FC)
-val CyberTextSecondary = Color(0xFF8DB5C4)
-val CyberTextMuted = Color(0xFF567D8D)
+val CyberTextSecondary = Color(0xFFB3CFD9)
+val CyberTextMuted = Color(0xFF7D9DA8)
 
 // 8K Crisp Minimalist Accents (Kept for Light theme compatibility)
 val KoreanCobalt = Color(0xFF00B4D8)

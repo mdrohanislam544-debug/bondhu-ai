@@ -196,4 +196,9 @@
     <string name="chip_fiverr_delivery">Delivery Msg</string>
     <string name="auto_fill_fiverr_label">ফাইভারে বসাও</string>
     <string name="open_settings_label">চালু করুন</string>
+    <string name="hero_bondhu_ready">Bondhu AI Ready</string>
+    <string name="hero_bondhu_listening">Listening…</string>
+    <string name="hero_bondhu_thinking">Thinking…</string>
+    <string name="hero_bondhu_speaking">Speaking…</string>
+    <string name="hero_bondhu_subtitle">Created by Rohan • Voice &amp; Screen Bridge</string>
 </resources>

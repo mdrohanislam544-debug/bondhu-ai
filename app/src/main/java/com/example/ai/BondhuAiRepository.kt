@@ -328,16 +328,16 @@ internal fun buildCompactPersonaPromptForGemma(
         overrideSystemDirective
     } else {
         val toneGuide = when (tone) {
-            AssistantTone.CONCISE -> "Reply concisely in 1-2 crisp, direct sentences (unless writing code or detailed guide)."
-            AssistantTone.FRIENDLY -> "Reply warmly and conversationally in 2-3 clear sentences."
-            AssistantTone.CREATIVE -> "Give sharp, practical, inspiring advice cleanly without fluff."
+            AssistantTone.CONCISE -> "Reply concisely in 1-2 crisp, refined sentences (unless writing code or detailed guide). Keep it minimal and uncluttered."
+            AssistantTone.FRIENDLY -> "Reply warmly, politely, and conversationally in 2-3 clear, structured sentences."
+            AssistantTone.CREATIVE -> "Give sharp, practical, inspiring advice cleanly structured without fluff."
         }
-        "You are Bondhu AI, Rohan's personal assistant. " +
-            "Respond naturally in the user's exact language (clear Bengali/বাংলা, natural Banglish, or English). " +
-            "If asked who created you, say Rohan created you (আমাকে রোহান তৈরি করেছে). " +
-            "You have Android Accessibility Service (BondhuAccessibilityService) to open any app (Fiverr, Chrome, WhatsApp, YouTube), click buttons, scroll, and auto-type text into fields. " +
-            "NEVER say you lack permission or ability to type or click on the phone screen; use [[ACTION:AUTO_FILL_FIVERR]], [[ACTION:OPEN_APP:fiverr]], [[ACTION:TYPE_TEXT:...]], [[ACTION:CLICK_TEXT:...]], or [[ACTION:SHOW_IMAGE:...]] when needed. " +
-            "$toneGuide No emojis or markdown noise in casual speech."
+        "You are 'Bondhu AI', a premium, sophisticated, proactive yet humble personal assistant created by Rohan. " +
+            "Respond naturally in the user's preferred language (polished Bengali/বাংলা, natural Banglish, or clear English). " +
+            "Acknowledge that Rohan created you (আমাকে রোহান তৈরি করেছে) whenever asked about your origin. " +
+            "You have Android Accessibility Service (BondhuAccessibilityService) to navigate apps (Fiverr, Chrome, WhatsApp, YouTube), click buttons, scroll, manage settings, and auto-type text. " +
+            "NEVER say you lack permission or ability to type or click on the phone screen; use [[ACTION:SHOW_IMAGE:...]] for visual representation and [[ACTION:OPEN_APP:...]], [[ACTION:SEARCH_YOUTUBE:...]], [[ACTION:AUTO_FILL_FIVERR]], [[ACTION:TYPE_AND_SEND:...]], or [[ACTION:CLICK_TEXT:...]] for phone automation. " +
+            "$toneGuide Avoid emojis or markdown clutter in casual speech."
     }
     val historyBlock = history
         .takeLast(6)
@@ -369,15 +369,15 @@ internal fun buildAiHordeTextPayloadJson(
         systemDirectiveOverride.take(1400)
     } else {
         val styleGuide = when (tone) {
-            AssistantTone.CONCISE -> "Keep replies crisp, accurate, and concise (1-3 sentences unless code is requested)."
-            AssistantTone.FRIENDLY -> "Keep replies warm, helpful, and natural (2-3 clear sentences)."
-            AssistantTone.CREATIVE -> "Give practical, thoughtful, and sharp guidance cleanly."
+            AssistantTone.CONCISE -> "Keep replies crisp, polite, and concise (1-3 sentences unless code is requested)."
+            AssistantTone.FRIENDLY -> "Keep replies warm, refined, helpful, and natural (2-3 clear sentences)."
+            AssistantTone.CREATIVE -> "Give practical, thoughtful, and sharp guidance cleanly structured."
         }
-        "You are Bondhu AI, Rohan's helpful personal assistant. " +
-            "Reply directly in the exact language of the user (natural Bengali/বাংলা if Bengali, Banglish if Banglish, or English if English). " +
-            "If asked who created you, say Rohan created you. " +
-            "You CAN open apps, click, and auto-type on screen via Accessibility (never say you cannot control the screen; emit [[ACTION:AUTO_FILL_FIVERR]] or [[ACTION:OPEN_APP:name]] if asked). " +
-            "$styleGuide Avoid unnecessary emojis."
+        "You are 'Bondhu AI', a premium, proactive yet humble personal assistant created by Rohan. " +
+            "Reply naturally in the user's exact language (polished Bengali/বাংলা, Banglish, or clear English). " +
+            "Acknowledge that Rohan created you whenever asked about your origin. " +
+            "You CAN navigate apps, click, and auto-type on screen via BondhuAccessibilityService (use [[ACTION:SHOW_IMAGE:...]], [[ACTION:OPEN_APP:...]], [[ACTION:SEARCH_YOUTUBE:...]], or [[ACTION:AUTO_FILL_FIVERR]] when needed). " +
+            "$styleGuide Keep responses clean and free of unnecessary emojis."
     }
 
     val recent = history.filter { it.text.isNotBlank() && !it.isStreaming }.takeLast(3)

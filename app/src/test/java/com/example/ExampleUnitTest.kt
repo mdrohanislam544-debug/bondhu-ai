@@ -857,5 +857,8 @@ class ExampleUnitTest {
         )
         assertTrue(defaultGemmaPrompt.contains("BondhuAccessibilityService"))
         assertTrue(defaultGemmaPrompt.contains("AUTO_FILL_FIVERR"))
+        assertTrue(defaultGemmaPrompt.contains("SHOW_IMAGE"))
+        assertTrue(defaultGemmaPrompt.contains("SEARCH_YOUTUBE"))
+        assertTrue(defaultGemmaPrompt.contains("Banglish"))
     }
 }

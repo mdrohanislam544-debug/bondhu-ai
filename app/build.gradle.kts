@@ -14,8 +14,8 @@ android {
     applicationId = "com.aistudio.bondhuai.xkqvtm"
     minSdk = 24
     targetSdk = 36
-    versionCode = 15
-    versionName = "2.5"
+    versionCode = 16
+    versionName = "2.6"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
