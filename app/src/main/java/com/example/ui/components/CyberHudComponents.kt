@@ -37,7 +37,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AddToQueue
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChangeHistory
 import androidx.compose.material.icons.rounded.Check
@@ -45,6 +44,7 @@ import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Settings
@@ -412,7 +412,7 @@ fun DualCameraScreenBar(
             label = stringResource(
                 if (isScreenShareActive) R.string.hud_stop_screen else R.string.hud_share_screen
             ),
-            icon = Icons.Rounded.AddToQueue,
+            icon = Icons.Rounded.PhotoLibrary,
             accentColor = if (isScreenShareActive) bondhuColors.hudGreen else bondhuColors.hudCyan,
             panelColor = bondhuColors.hudPanelBg,
             shape = chamferShape,

@@ -1,7 +1,6 @@
 package com.example.control
 
 import android.Manifest
-import android.accessibilityservice.AccessibilityService
 import android.app.SearchManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -650,34 +649,6 @@ private val SUPPORTED_APPS = listOf(
         enName = "Chrome"
     ),
     AppLaunchSpec(
-        aliases = listOf("bkash", "b-kash", "বিকাশ"),
-        packages = listOf("com.bKash.customerapp"),
-        fallbackUrl = "https://www.bkash.com",
-        bnName = "বিকাশ",
-        enName = "bKash"
-    ),
-    AppLaunchSpec(
-        aliases = listOf("nagad", "নগদ"),
-        packages = listOf("com.konasl.nagad"),
-        fallbackUrl = "https://nagad.com.bd",
-        bnName = "নগদ",
-        enName = "Nagad"
-    ),
-    AppLaunchSpec(
-        aliases = listOf("rocket", "রকেট"),
-        packages = listOf("com.dbbl.rocket"),
-        fallbackUrl = "https://www.dutchbanglabank.com/rocket/rocket.html",
-        bnName = "রকেট",
-        enName = "Rocket"
-    ),
-    AppLaunchSpec(
-        aliases = listOf("upay", "উপায়", "উপায়"),
-        packages = listOf("com.ucb.upay.customer"),
-        fallbackUrl = "https://www.upaybd.com",
-        bnName = "উপায়",
-        enName = "Upay"
-    ),
-    AppLaunchSpec(
         aliases = listOf("fiverr", "ফাইভার"),
         packages = listOf("com.fiverr.fiverr"),
         fallbackUrl = "https://www.fiverr.com/users/seller_dashboard",
@@ -903,25 +874,13 @@ class PhoneActionHandler(private val context: Context) {
         Regex("^টিকটকে\\s+(.+?)\\s+(?:সার্চ|খুঁজে|দেখাও|চালাও).*$")
     )
 
-    fun isAccessibilityEnabled(): Boolean =
-        AccessibilityAutomationBridge.isEnabled(appContext)
+    fun isAccessibilityEnabled(): Boolean = false
 
-    fun isNotificationAccessEnabled(): Boolean =
-        IncomingMessageHub.isNotificationAccessEnabled(appContext)
+    fun isNotificationAccessEnabled(): Boolean = false
 
-    fun openAccessibilitySettings(): Boolean =
-        safeStartActivity(
-            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        )
+    fun openAccessibilitySettings(): Boolean = false
 
-    fun openNotificationListenerSettings(): Boolean =
-        safeStartActivity(
-            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        )
+    fun openNotificationListenerSettings(): Boolean = false
 
     fun tryHandleCommand(rawInput: String): PhoneActionResult {
         val trimmed = rawInput.trim()
@@ -1036,25 +995,24 @@ class PhoneActionHandler(private val context: Context) {
             }
         }
 
-        // 9. Global hands-free & TikTok controls
+        // 9. Safe device controls
         if (GLOBAL_HOME_REGEX.containsMatchIn(normalized)) {
-            return PhoneActionResult.Executed(
-                performGlobalOrExplain(AccessibilityService.GLOBAL_ACTION_HOME, "হোম", "Home", isBengali)
-            )
+            return PhoneActionResult.Executed(goToDeviceHome(isBengali))
         }
         if (GLOBAL_BACK_REGEX.containsMatchIn(normalized)) {
             return PhoneActionResult.Executed(
-                performGlobalOrExplain(AccessibilityService.GLOBAL_ACTION_BACK, "ব্যাক", "Back", isBengali)
+                if (isBengali) "ব্যাকে যেতে ফোনের Back বোতাম ব্যবহার করো।" else "Use your phone's Back button to go back."
             )
         }
         if (GLOBAL_NOTIFICATIONS_REGEX.containsMatchIn(normalized)) {
             return PhoneActionResult.Executed(
-                performGlobalOrExplain(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS, "নোটিফিকেশন", "Notifications", isBengali)
+                if (isBengali) "নোটিফিকেশন দেখতে স্ক্রিনের উপর থেকে নিচে সোয়াইপ করো।" else "Swipe down from the top of the screen to check Notifications."
             )
         }
-        if (GLOBAL_SCREENSHOT_REGEX.containsMatchIn(normalized) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        if (GLOBAL_SCREENSHOT_REGEX.containsMatchIn(normalized)) {
             return PhoneActionResult.Executed(
-                performGlobalOrExplain(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT, "স্ক্রিনশট", "Screenshot", isBengali)
+                if (isBengali) "স্ক্রিনশট নিতে ফোনের Power + Volume Down বোতাম একসাথে চাপো, তারপর 'PHOTO SCREEN' দিয়ে আমাকে দেখাতে পারো।"
+                else "Press Power + Volume Down to take a screenshot, then tap 'PHOTO SCREEN' to show it to me."
             )
         }
         if (NEXT_VIDEO_REGEX.containsMatchIn(normalized) || SCROLL_DOWN_REGEX.containsMatchIn(normalized)) {
@@ -1305,13 +1263,18 @@ class PhoneActionHandler(private val context: Context) {
                     if (isBengali) "ফোনে কোনো মিউজিক প্লেয়ার বা ইউটিউব পাওয়া যায়নি।" else "No music app or YouTube found."
                 }
             }
-            "GLOBAL_HOME" -> performGlobalOrExplain(AccessibilityService.GLOBAL_ACTION_HOME, "হোম স্ক্রিন", "Home screen", isBengali)
-            "GLOBAL_BACK" -> performGlobalOrExplain(AccessibilityService.GLOBAL_ACTION_BACK, "ব্যাক", "Back", isBengali)
-            "OPEN_NOTIFICATIONS" -> performGlobalOrExplain(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS, "নোটিফিকেশন", "Notifications", isBengali)
-            "OPEN_QUICK_SETTINGS" -> performGlobalOrExplain(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS, "কুইক সেটিংস", "Quick settings", isBengali)
-            "TAKE_SCREENSHOT" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                performGlobalOrExplain(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT, "স্ক্রিনশট", "Screenshot", isBengali)
-            } else null
+            "GLOBAL_HOME" -> goToDeviceHome(isBengali)
+            "GLOBAL_BACK" -> if (isBengali) "ব্যাকে যেতে ফোনের Back বোতাম ব্যবহার করো।" else "Use your phone's Back button."
+            "OPEN_NOTIFICATIONS" -> if (isBengali) "নোটিফিকেশন দেখতে উপর থেকে নিচে সোয়াইপ করো।" else "Swipe down to check notifications."
+            "OPEN_QUICK_SETTINGS" -> {
+                safeStartActivity(Intent(Settings.ACTION_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+                if (isBengali) "ফোন সেটিংস খুলেছি।" else "Opened phone settings."
+            }
+            "TAKE_SCREENSHOT" -> if (isBengali) {
+                "Power + Volume Down চেপে স্ক্রিনশট নাও, তারপর 'PHOTO SCREEN' দিয়ে আমাকে দেখাতে পারো।"
+            } else {
+                "Press Power + Volume Down for a screenshot, then use 'PHOTO SCREEN' to share it."
+            }
             "CLICK_TEXT" -> if (arg.isNotEmpty()) clickOnScreenText(arg, isBengali) else null
             "SCROLL_DOWN" -> scrollScreen(forward = true, isBengali = isBengali)
             "SCROLL_UP" -> scrollScreen(forward = false, isBengali = isBengali)
@@ -1339,8 +1302,12 @@ class PhoneActionHandler(private val context: Context) {
         isBengali: Boolean
     ): PhoneActionResult.Executed {
         com.example.ai.FiverrAutoFillSessionStore.update(pack)
-        val initialClipboardText = if (pack.isGigPack && !pack.title.isNullOrBlank()) {
-            pack.title
+        val initialClipboardText = if (pack.isGigPack) {
+            buildString {
+                if (!pack.title.isNullOrBlank()) appendLine(pack.title.trim())
+                if (pack.tags.isNotEmpty()) appendLine("\nTags: ${pack.tags.joinToString(", ")}")
+                if (!pack.description.isNullOrBlank()) appendLine("\n${pack.description.trim()}")
+            }.trim().ifEmpty { pack.primaryPasteText }
         } else {
             pack.primaryPasteText
         }
@@ -1349,22 +1316,7 @@ class PhoneActionHandler(private val context: Context) {
             clipboard?.setPrimaryClip(ClipData.newPlainText("Bondhu Fiverr Content", initialClipboardText))
         }
 
-        if (!isAccessibilityEnabled()) {
-            openAccessibilitySettings()
-            val msg = if (isBengali) {
-                "ফাইভারের ভেতরে নিজে থেকে টাইপ করতে একবার 'Bondhu AI' Accessibility চালু করুন (Settings খুলে দিয়েছি — Downloaded/Installed Apps থেকে Bondhu AI অন করুন)। আর আপনার লেখাটি ক্লিপবোর্ডে কপি করে রেখেছি!"
-            } else {
-                "Please enable Bondhu AI in Accessibility Settings (opened for you) so I can auto-type directly inside Fiverr. I also copied your text to the clipboard!"
-            }
-            return PhoneActionResult.Executed(
-                confirmationMessage = msg,
-                status = ActionExecutionStatus.PERMISSION_NEEDED,
-                actionTitle = "Accessibility প্রয়োজন"
-            )
-        }
-
         val launched = if (pack.isGigPack) {
-            // Fiverr's native Android app does not allow creating full new Gigs; launch Fiverr's Create Gig page in Chrome/browser!
             val chromeCreateGig = Intent(
                 Intent.ACTION_VIEW,
                 Uri.parse("https://www.fiverr.com/manage_gigs/new")
@@ -1392,7 +1344,7 @@ class PhoneActionHandler(private val context: Context) {
         if (!launched) {
             return PhoneActionResult.Executed(
                 confirmationMessage = if (isBengali) {
-                    "ফাইভার বা ব্রাউজার খোলা যায়নি, তবে লেখাটি ক্লিপবোর্ডে কপি করা হয়েছে।"
+                    "ফাইভার বা ব্রাউজার খোলা যায়নি, তবে লেখাটি ক্লিপবোর্ডে কপি করা হয়েছে — এখন সরাসরি Paste করলেই হবে।"
                 } else {
                     "Could not open Fiverr or browser, though the text is copied to your clipboard."
                 },
@@ -1401,28 +1353,18 @@ class PhoneActionHandler(private val context: Context) {
             )
         }
 
-        AccessibilityAutomationBridge.enqueue(
-            AutomationTask.AutoFillFiverr(
-                title = pack.title,
-                titleWithoutIWill = pack.titleWithoutIWill,
-                tags = pack.tags,
-                description = pack.description,
-                fallbackMessage = pack.primaryPasteText,
-                isGigPack = pack.isGigPack
-            )
-        )
         return PhoneActionResult.Executed(
             confirmationMessage = if (isBengali) {
                 if (pack.isGigPack) {
-                    "ক্রোমে ফাইভার Create Gig পেজ খুলছি ও টাইটেল, ট্যাগ, ডেসক্রিপশন অটো-ফিল করছি! (পেজে গিয়ে বাটন ট্যাপ করলে পরের ফিল্ডগুলোও বসবে)"
+                    "গিগের টাইটেল, ট্যাগ ও ডেসক্রিপশন ক্লিপবোর্ডে কপি করে ক্রোমে ফাইভার Create Gig পেজ খুলে দিয়েছি — এখন শুধু Paste করে Publish করুন!"
                 } else {
-                    "ফাইভার খুলছি ও ক্লায়েন্ট রিপ্লাই ইনপুট বক্সে নিজেই বসিয়ে দিচ্ছি!"
+                    "ক্লায়েন্ট রিপ্লাই ক্লিপবোর্ডে কপি করে ফাইভার খুলে দিয়েছি — ইনবক্সে গিয়ে সরাসরি Paste করলেই হবে!"
                 }
             } else {
-                "Opening Fiverr and auto-filling your content right into the input fields (also copied to clipboard)!"
+                "Copied your Fiverr content to clipboard and opened Fiverr — just paste it right into the form!"
             },
             status = ActionExecutionStatus.STARTED,
-            actionTitle = "Fiverr Auto-Fill"
+            actionTitle = "Fiverr Ready"
         )
     }
 
@@ -1481,27 +1423,7 @@ class PhoneActionHandler(private val context: Context) {
             else "Sorry, I couldn't open Location settings."
         }
 
-        val queued = if (isAccessibilityEnabled()) {
-            AccessibilityAutomationBridge.enqueue(
-                AutomationTask.ToggleSwitchSetting(
-                    keywords = listOf("use location", "location", "access to my location", "লোকেশন"),
-                    desiredOn = turnOn,
-                    returnBackAfter = true
-                )
-            )
-        } else {
-            false
-        }
-
-        return if (queued) {
-            if (isBengali) {
-                if (turnOn) "লোকেশন চালু করছি।" else "লোকেশন বন্ধ করছি।"
-            } else {
-                if (turnOn) "Turning Location on." else "Turning Location off."
-            }
-        } else {
-            if (isBengali) "লোকেশন সেটিংস খুলেছি।" else "Opened Location settings."
-        }
+        return if (isBengali) "লোকেশন সেটিংস খুলেছি।" else "Opened Location settings."
     }
 
     @Suppress("MissingPermission")
@@ -1573,16 +1495,6 @@ class PhoneActionHandler(private val context: Context) {
         if (!opened) {
             return if (isBengali) "দুঃখিত, ওয়াইফাই সেটিংস খোলা যায়নি।" else "Sorry, couldn't open Wi-Fi settings."
         }
-        if (desiredOn != null && isAccessibilityEnabled()) {
-            AccessibilityAutomationBridge.enqueue(
-                AutomationTask.ToggleSwitchSetting(
-                    keywords = listOf("wi-fi", "wifi", "ওয়াই-ফাই", "ওয়াইফাই"),
-                    desiredOn = desiredOn,
-                    returnBackAfter = true
-                )
-            )
-            return if (isBengali) "ওয়াইফাই সেট করছি।" else "Updating Wi-Fi."
-        }
         return if (isBengali) "ওয়াইফাই প্যানেল খুলেছি।" else "Opened Wi-Fi."
     }
 
@@ -1592,16 +1504,6 @@ class PhoneActionHandler(private val context: Context) {
         )
         if (!opened) {
             return if (isBengali) "ব্লুটুথ খোলা যায়নি।" else "Couldn't open Bluetooth."
-        }
-        if (desiredOn != null && isAccessibilityEnabled()) {
-            AccessibilityAutomationBridge.enqueue(
-                AutomationTask.ToggleSwitchSetting(
-                    keywords = listOf("bluetooth", "use bluetooth", "ব্লুটুথ"),
-                    desiredOn = desiredOn,
-                    returnBackAfter = true
-                )
-            )
-            return if (isBengali) "ব্লুটুথ সেট করছি।" else "Updating Bluetooth."
         }
         return if (isBengali) "ব্লুটুথ সেটিংস খুলেছি।" else "Opened Bluetooth."
     }
@@ -1686,67 +1588,44 @@ class PhoneActionHandler(private val context: Context) {
         }
     }
 
-    private fun performGlobalOrExplain(
-        action: Int,
-        bnActionName: String,
-        enActionName: String,
-        isBengali: Boolean
-    ): String {
-        if (!isAccessibilityEnabled()) {
-            return if (isBengali) "হাত ছাড়াই $bnActionName করতে Accessibility চালু করুন।"
-            else "Enable Accessibility for $enActionName."
+    private fun goToDeviceHome(isBengali: Boolean): String {
+        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        val queued = AccessibilityAutomationBridge.enqueue(AutomationTask.PerformGlobal(action))
-        return if (queued) {
-            if (isBengali) "$bnActionName করেছি।" else "$enActionName."
+        val ok = safeStartActivity(homeIntent)
+        return if (ok) {
+            if (isBengali) "হোম স্ক্রিনে যাচ্ছি।" else "Going to Home screen."
         } else {
-            if (isBengali) "$bnActionName করা যায়নি।" else "Couldn't do $enActionName."
+            if (isBengali) "হোম স্ক্রিন খোলা যায়নি।" else "Couldn't open Home screen."
         }
     }
 
     private fun scrollScreen(forward: Boolean, isBengali: Boolean): String {
-        if (!isAccessibilityEnabled()) {
-            return if (isBengali) "স্ক্রল করতে Accessibility চালু করুন।" else "Enable Accessibility to scroll."
-        }
-        val queued = AccessibilityAutomationBridge.enqueue(AutomationTask.ScrollScreen(forward))
-        return if (queued) {
-            if (isBengali) {
-                if (forward) "নিচে গেলাম।" else "উপরে গেলাম।"
-            } else {
-                if (forward) "Next." else "Previous."
-            }
+        return if (isBengali) {
+            if (forward) "নিচে স্ক্রল করে দেখো।" else "উপরে স্ক্রল করে দেখো।"
         } else {
-            if (isBengali) "স্ক্রল করা যায়নি।" else "Couldn't scroll."
+            if (forward) "Swipe down on screen to scroll." else "Swipe up on screen to scroll."
         }
     }
 
     private fun clickOnScreenText(target: String, isBengali: Boolean): String {
-        if (!isAccessibilityEnabled()) {
-            return if (isBengali) "ক্লিক করতে Accessibility চালু করুন।" else "Enable Accessibility to tap."
-        }
-        val queued = AccessibilityAutomationBridge.enqueue(AutomationTask.ClickText(target))
-        return if (queued) {
-            if (isBengali) "$target ক্লিক করছি।" else "Tapping $target."
+        return if (isBengali) {
+            "নিরাপত্তার কারণে '$target' বাটনে সরাসরি ক্লিক না করে স্ক্রিন থেকে ট্যাপ করো।"
         } else {
-            if (isBengali) "$target পাইনি।" else "Couldn't find $target."
+            "For your security, tap '$target' directly on screen."
         }
     }
 
     private fun typeTextOnScreen(text: String, sendAfter: Boolean, isBengali: Boolean): String {
-        if (!isAccessibilityEnabled()) {
-            return if (isBengali) "অটো টাইপ করতে Accessibility চালু করুন।" else "Enable Accessibility to type."
+        runCatching {
+            val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Bondhu Text", text))
         }
-        val queued = AccessibilityAutomationBridge.enqueue(
-            AutomationTask.TypeText(text = text, sendAfter = sendAfter)
-        )
-        return if (queued) {
-            if (isBengali) {
-                if (sendAfter) "মেসেজ পাঠাচ্ছি।" else "টাইপ করছি।"
-            } else {
-                if (sendAfter) "Sending." else "Typing."
-            }
+        return if (isBengali) {
+            if (sendAfter) "মেসেজটি ক্লিপবোর্ডে কপি করেছি — Paste করে পাঠিয়ে দাও।" else "লেখাটি ক্লিপবোর্ডে কপি করেছি — Paste করলেই বসবে।"
         } else {
-            if (isBengali) "টেক্সট বক্স পাইনি।" else "No text box found."
+            "Copied '$text' to your clipboard — paste it wherever you want."
         }
     }
 
@@ -1823,19 +1702,7 @@ class PhoneActionHandler(private val context: Context) {
         command: ChatMessageCommand,
         isBengali: Boolean
     ): PhoneActionResult.Executed {
-        // Tier 1: Silent background reply via Notification RemoteInput (NO Accessibility needed!)
-        val preferredPkgs = if (command.appExplicitlySpecified) command.app.packages.toSet() else null
-        val cachedNotif = IncomingMessageHub.findRecentFriend(command.friendName, preferredPkgs)
-        if (cachedNotif != null && IncomingMessageHub.sendReply(appContext, cachedNotif, command.messageText)) {
-            val replyConfirm = if (isBengali) {
-                "${cachedNotif.senderName}-কে ${cachedNotif.appLabel}-এ পাঠিয়েছি।"
-            } else {
-                "Replied to ${cachedNotif.senderName} on ${cachedNotif.appLabel}."
-            }
-            return PhoneActionResult.Executed(replyConfirm)
-        }
-
-        // Tier 2: Resolve saved Contact name & number automatically (Bengali -> English matching)
+        // Resolve saved Contact name & number automatically (Bengali -> English matching)
         val contact = contactLookup.findBestContact(command.friendName)
         val resolvedName = contact?.displayName ?: command.friendName
 
@@ -1845,7 +1712,6 @@ class PhoneActionHandler(private val context: Context) {
         }
 
         // Fast WhatsApp Deep-Link path: directly opens the exact friend's chat with pre-filled text!
-        // When Accessibility IS enabled, SendFromDeepLink auto-clicks Send and returns to Bondhu AI!
         if (command.app == MessagingAppTarget.WHATSAPP && contact != null && installedPackage != null) {
             val waUri = Uri.parse(
                 "https://wa.me/${contact.whatsappDigits}?text=${Uri.encode(command.messageText)}"
@@ -1857,27 +1723,13 @@ class PhoneActionHandler(private val context: Context) {
                 }
             )
             if (opened) {
-                if (isAccessibilityEnabled()) {
-                    val queued = AccessibilityAutomationBridge.enqueue(
-                        AutomationTask.SendFromDeepLink(
-                            targetPackages = command.app.packages.toSet(),
-                            friendName = resolvedName,
-                            messageText = command.messageText
-                        )
-                    )
-                    if (queued) {
-                        return PhoneActionResult.Executed(
-                            if (isBengali) "$resolvedName-কে মেসেজ পাঠাচ্ছি।" else "Messaging $resolvedName."
-                        )
-                    }
-                }
                 return PhoneActionResult.Executed(
-                    if (isBengali) "$resolvedName-এর চ্যাট খুলেছি।" else "Opened chat with $resolvedName."
+                    if (isBengali) "$resolvedName-এর চ্যাট মেসেজসহ খুলেছি।" else "Opened chat with $resolvedName."
                 )
             }
         }
 
-        if (!isAccessibilityEnabled() && command.app == MessagingAppTarget.MESSAGES && contact != null) {
+        if (command.app == MessagingAppTarget.MESSAGES && contact != null) {
             val smsIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${contact.rawPhone}")).apply {
                 putExtra("sms_body", command.messageText)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1895,6 +1747,11 @@ class PhoneActionHandler(private val context: Context) {
             )
         }
 
+        runCatching {
+            val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Bondhu Message", command.messageText))
+        }
+
         val launchIntent = pm.getLaunchIntentForPackage(installedPackage)?.apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
@@ -1905,27 +1762,12 @@ class PhoneActionHandler(private val context: Context) {
             )
         }
 
-        if (isAccessibilityEnabled()) {
-            val queued = AccessibilityAutomationBridge.enqueue(
-                AutomationTask.SendChatMessage(
-                    targetPackages = command.app.packages.toSet(),
-                    friendName = resolvedName,
-                    messageText = command.messageText
-                )
-            )
-            if (queued) {
-                return PhoneActionResult.Executed(
-                    if (isBengali) "$resolvedName-কে মেসেজ পাঠাচ্ছি।" else "Messaging $resolvedName."
-                )
-            }
-        }
-
         val needsContacts = !contactLookup.hasReadContactsPermission() && contact == null
         return PhoneActionResult.Executed(
             confirmationMessage = if (isBengali) {
-                "${command.app.bnName} খুলেছি।"
+                "${command.app.bnName} খুলেছি এবং মেসেজটি ক্লিপবোর্ডে কপি করেছি।"
             } else {
-                "Opened ${command.app.enName}."
+                "Opened ${command.app.enName} and copied the message to clipboard."
             },
             requiresContactsPermission = needsContacts
         )
@@ -1952,104 +1794,60 @@ class PhoneActionHandler(private val context: Context) {
                 app = command.app,
                 resolvedContactNames = resolvedNames,
                 confirmationMessage = if (isBengali) {
-                    "${command.app.bnName} অ্যাপটি ফোনে ইনস্টল করা নেই, তবে $namesJoined-কে অটো-কথোপকথন লিস্টে যোগ করেছি।"
+                    "${command.app.bnName} অ্যাপটি ফোনে ইনস্টল করা নেই।"
                 } else {
-                    "${command.app.enName} is not installed on this phone, but I added $namesJoined to Smart Auto-Chat."
+                    "${command.app.enName} is not installed on this phone."
                 },
-                automationQueued = false,
-                requiresNotificationAccess = !isNotificationAccessEnabled()
+                automationQueued = false
             )
         }
 
-        val accessibilityOn = isAccessibilityEnabled()
-        val tasks = resolvedPairs.mapIndexed { index, (rawName, resolvedName, contact) ->
-            val isLast = index == resolvedPairs.lastIndex
-            val greeting = if (isBengali) {
-                "আসসালামু আলাইকুম $resolvedName, কেমন আছো? আমি রোহানের পক্ষ থেকে কথা বলছি।"
+        val firstTarget = resolvedPairs.firstOrNull()
+        val firstGreeting = if (firstTarget != null) {
+            if (isBengali) {
+                "আসসালামু আলাইকুম ${firstTarget.second}, কেমন আছো? আমি রোহানের পক্ষ থেকে কথা বলছি।"
             } else {
-                "Assalamu Alaikum $resolvedName, kemon acho? Ami Rohan er pokkho theke kotha bolchi."
+                "Assalamu Alaikum ${firstTarget.second}, kemon acho? Ami Rohan er pokkho theke kotha bolchi."
             }
-            IncomingMessageHub.recordOutgoingContext(resolvedName, greeting)
-            if (!rawName.equals(resolvedName, ignoreCase = true)) {
-                IncomingMessageHub.recordOutgoingContext(rawName, greeting)
-            }
+        } else ""
 
-            if (command.app == MessagingAppTarget.WHATSAPP && contact != null) {
-                AutomationTask.SendFromDeepLink(
-                    targetPackages = command.app.packages.toSet(),
-                    friendName = resolvedName,
-                    messageText = greeting,
-                    returnBackAfter = isLast,
-                    beforeActivateAction = {
-                        val waUri = Uri.parse(
-                            "https://wa.me/${contact.whatsappDigits}?text=${Uri.encode(greeting)}"
-                        )
-                        safeStartActivity(
-                            Intent(Intent.ACTION_VIEW, waUri).apply {
-                                setPackage(installedPackage)
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                        )
-                    }
-                )
-            } else {
-                AutomationTask.SendChatMessage(
-                    targetPackages = command.app.packages.toSet(),
-                    friendName = resolvedName,
-                    messageText = greeting,
-                    returnBackAfter = isLast,
-                    beforeActivateAction = if (index == 0) {
-                        {
-                            pm.getLaunchIntentForPackage(installedPackage)?.apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }?.let { safeStartActivity(it) }
-                        }
-                    } else {
-                        null
-                    }
-                )
+        if (firstGreeting.isNotBlank()) {
+            runCatching {
+                val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Bondhu Greeting", firstGreeting))
             }
         }
 
-        val queued = if (accessibilityOn) {
-            AccessibilityAutomationBridge.enqueueBatch(tasks, clearExisting = true)
+        val opened = if (command.app == MessagingAppTarget.WHATSAPP && firstTarget?.third != null) {
+            val waUri = Uri.parse(
+                "https://wa.me/${firstTarget.third!!.whatsappDigits}?text=${Uri.encode(firstGreeting)}"
+            )
+            safeStartActivity(
+                Intent(Intent.ACTION_VIEW, waUri).apply {
+                    setPackage(installedPackage)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
         } else {
             pm.getLaunchIntentForPackage(installedPackage)?.apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }?.let { safeStartActivity(it) }
-            false
+            }?.let { safeStartActivity(it) } == true
         }
 
         val missingContactsCount = resolvedPairs.count { it.third == null }
         val needsContactsPerm = !contactLookup.hasReadContactsPermission() && missingContactsCount > 0
-        val notifOn = isNotificationAccessEnabled()
 
         val msg = if (isBengali) {
-            buildString {
-                if (queued) {
-                    append("${command.app.bnName}-এ গিয়ে $namesJoined-এর সাথে কথা শুরু করছি। ")
-                } else {
-                    append("${command.app.bnName} খুলেছি ও $namesJoined-কে স্মার্ট কথা বলার তালিকায় যোগ করেছি। ")
-                    append("নিজে থেকে সার্চ করে মেসেজ পাঠাতে Settings থেকে Accessibility চালু করুন। ")
-                }
-                append("তারা রিপ্লাই দিলে আমি নিজেই AI দিয়ে জবাব দেব")
-                if (!notifOn) {
-                    append(" (রিয়েল-টাইম জবাবের জন্য একবার Notification Access দিন)")
-                }
-                append("।")
+            if (opened) {
+                "${command.app.bnName} খুলেছি ও $namesJoined-এর জন্য মেসেজ প্রস্তুত করেছি।"
+            } else {
+                "${command.app.bnName} খোলা যায়নি।"
             }
         } else {
-            buildString {
-                if (queued) {
-                    append("Starting conversations with $namesJoined on ${command.app.enName}. ")
-                } else {
-                    append("Opened ${command.app.enName} and added $namesJoined to Smart Auto-Chat. Enable Accessibility for hands-free sending. ")
-                }
-                append("I will reply automatically when they message back")
-                if (!notifOn) {
-                    append(" (grant Notification Access once for automatic replies)")
-                }
-                append(".")
+            if (opened) {
+                "Opened ${command.app.enName} with greeting ready for $namesJoined."
+            } else {
+                "Couldn't open ${command.app.enName}."
             }
         }
 
@@ -2057,32 +1855,21 @@ class PhoneActionHandler(private val context: Context) {
             app = command.app,
             resolvedContactNames = resolvedNames,
             confirmationMessage = msg,
-            automationQueued = queued,
-            requiresContactsPermission = needsContactsPerm,
-            requiresAccessibility = !accessibilityOn,
-            requiresNotificationAccess = !notifOn
+            automationQueued = false,
+            requiresContactsPermission = needsContactsPerm
         )
     }
 
     private fun returnToBondhuApp(isBengali: Boolean): String {
-        val broughtViaAccessibility = if (isAccessibilityEnabled()) {
-            AccessibilityAutomationBridge.enqueue(AutomationTask.ReturnToBondhuApp())
-        } else {
-            false
+        val intent = appContext.packageManager.getLaunchIntentForPackage(appContext.packageName)?.apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            )
         }
-        val launchedDirectly = if (!broughtViaAccessibility) {
-            val intent = appContext.packageManager.getLaunchIntentForPackage(appContext.packageName)?.apply {
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP
-                )
-            }
-            intent != null && safeStartActivity(intent)
-        } else {
-            true
-        }
+        val launchedDirectly = intent != null && safeStartActivity(intent)
         return if (launchedDirectly) {
             if (isBengali) "Bondhu AI-তে ফিরে আসছি।" else "Returning to Bondhu AI."
         } else {
@@ -2164,9 +1951,6 @@ class PhoneActionHandler(private val context: Context) {
             }
             val launch = pm.getLaunchIntentForPackage(pkg)?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
             if (launch != null && safeStartActivity(launch)) {
-                if (isAccessibilityEnabled()) {
-                    AccessibilityAutomationBridge.enqueue(AutomationTask.ClickText("Search"))
-                }
                 return true
             }
         }
@@ -2195,7 +1979,6 @@ class PhoneActionHandler(private val context: Context) {
         val pm = appContext.packageManager
         val encoded = Uri.encode(topic)
         val youtubeInstalled = pm.getLaunchIntentForPackage("com.google.android.youtube") != null
-        val accessibilityOn = isAccessibilityEnabled()
         if (youtubeInstalled) {
             val youtubeViewIntent = Intent(
                 Intent.ACTION_VIEW,
@@ -2205,11 +1988,6 @@ class PhoneActionHandler(private val context: Context) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             if (youtubeViewIntent.resolveActivity(pm) != null && safeStartActivity(youtubeViewIntent)) {
-                if (accessibilityOn) {
-                    AccessibilityAutomationBridge.enqueue(
-                        AutomationTask.PlayFirstYouTubeVideo(query = topic)
-                    )
-                }
                 return true
             }
             val youtubeSearchIntent = Intent(Intent.ACTION_SEARCH).apply {
@@ -2218,11 +1996,6 @@ class PhoneActionHandler(private val context: Context) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             if (youtubeSearchIntent.resolveActivity(pm) != null && safeStartActivity(youtubeSearchIntent)) {
-                if (accessibilityOn) {
-                    AccessibilityAutomationBridge.enqueue(
-                        AutomationTask.PlayFirstYouTubeVideo(query = topic)
-                    )
-                }
                 return true
             }
         }
@@ -2232,13 +2005,7 @@ class PhoneActionHandler(private val context: Context) {
         ).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        val webLaunched = youtubeWebIntent.resolveActivity(pm) != null && safeStartActivity(youtubeWebIntent)
-        if (webLaunched && accessibilityOn && youtubeInstalled) {
-            AccessibilityAutomationBridge.enqueue(
-                AutomationTask.PlayFirstYouTubeVideo(query = topic)
-            )
-        }
-        return webLaunched
+        return youtubeWebIntent.resolveActivity(pm) != null && safeStartActivity(youtubeWebIntent)
     }
 
     private fun playMusicOrSong(songQuery: String?): Boolean {

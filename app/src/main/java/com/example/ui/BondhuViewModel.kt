@@ -22,11 +22,7 @@ import com.example.ai.extractFiverrAutoFillPack
 import com.example.ai.isFiverrContentTurn
 import com.example.ai.isImageEditOrCombineRequest
 import com.example.ai.isImageGenerationRequest
-import com.example.control.AccessibilityAutomationBridge
 import com.example.control.ActionExecutionStatus
-import com.example.control.AutoReplyStatus
-import com.example.control.AutoReplySummary
-import com.example.control.IncomingMessageHub
 import com.example.control.MessagingAppTarget
 import com.example.control.MfsPaymentHelper
 import com.example.control.MfsProvider
@@ -36,7 +32,6 @@ import com.example.control.PhoneActionResult
 import com.example.control.TalkToContactsCommand
 import com.example.data.AppThemeMode
 import com.example.data.AssistantTone
-import com.example.data.AutoReplyMode
 import com.example.data.AvatarPersonaMode
 import com.example.data.BondhuSettings
 import com.example.data.ChatRepository
@@ -53,7 +48,6 @@ import com.example.data.local.OfflineKnowledgeEntity
 import com.example.data.local.OfflineNoteEntity
 import com.example.data.local.OfflineTransactionEntity
 import com.example.util.NetworkChecker
-import com.example.vision.BondhuScreenShareService
 import com.example.vision.LiveVisionHub
 import com.example.vision.VisualInputSource
 import com.example.voice.CartesiaTtsStatus
@@ -129,27 +123,15 @@ private val MALE_VOICE_CMD_REGEX = Regex(
     RegexOption.IGNORE_CASE
 )
 
-private val AUTO_REPLY_ON_CMD_REGEX = Regex(
-    "\\b(?:enable|turn on|start)\\s+auto\\s*-?\\s*reply\\b|" +
-        "(?:অটো\\s*রিপ্লাই|সব\\s*মেসেজের\\s*রিপ্লাই|অটোমেটিক\\s*রিপ্লাই)\\s*(?:অন|চালু|দাও|করো)",
-    RegexOption.IGNORE_CASE
-)
-
-private val AUTO_REPLY_OFF_CMD_REGEX = Regex(
-    "\\b(?:disable|turn off|stop)\\s+auto\\s*-?\\s*reply\\b|" +
-        "(?:অটো\\s*রিপ্লাই|অটোমেটিক\\s*রিপ্লাই)\\s*(?:অফ|বন্ধ)\\s*(?:করো)?",
-    RegexOption.IGNORE_CASE
-)
-
 private val LIVE_CAMERA_START_CMD_REGEX = Regex(
     "\\b(?:open|start|turn\\s+on|enable)\\s+(?:the\\s+)?live\\s+camera\\b|" +
         "(?:লাইভ\\s+ক্যামেরা|ক্যামেরা\\s+ভিশন)\\s*(?:চালু|অন|খোলো|ওপেন)\\s*(?:করো|দাও)?",
     RegexOption.IGNORE_CASE
 )
 
-private val SHARE_SCREEN_START_CMD_REGEX = Regex(
-    "\\b(?:start\\s+screen\\s*share|share\\s+(?:my\\s+)?screen)\\b|" +
-        "(?:স্ক্রিন\\s*শেয়ার|স্ক্রিন\\s*শেয়ার)\\s*(?:চালু|অন|করো|দাও)?",
+private val PHOTO_SCREEN_CMD_REGEX = Regex(
+    "\\b(?:start\\s+screen\\s*share|share\\s+(?:my\\s+)?screen|photo\\s+screen|pick\\s+(?:a\\s+)?screenshot)\\b|" +
+        "(?:স্ক্রিন\\s*শেয়ার|স্ক্রিন\\s*শেয়ার|স্ক্রিনশট\\s*দেখ)\\s*(?:চালু|অন|করো|দাও)?",
     RegexOption.IGNORE_CASE
 )
 
@@ -281,14 +263,10 @@ data class BondhuUiState(
     val isGeneratingImage: Boolean = false,
     val pendingAttachmentPath: String? = null,
     val pendingAttachmentPaths: List<String> = emptyList(),
-    val isAccessibilityEnabled: Boolean = false,
-    val isNotificationAccessEnabled: Boolean = false,
     val isFullChatVisible: Boolean = false,
     val actionBanner: ActionBannerState? = null,
     val isLiveCameraActive: Boolean = false,
     val liveCameraFacingBack: Boolean = true,
-    val isScreenShareActive: Boolean = false,
-    val latestScreenFramePath: String? = null,
     val cartesiaStatus: CartesiaTtsStatus = CartesiaTtsStatus.Ready
 )
 
@@ -315,14 +293,10 @@ class BondhuViewModel(
     private val _activeSpeakingTurnId = MutableStateFlow<String?>(null)
     private val _isGeneratingImage = MutableStateFlow(false)
     private val _pendingAttachmentPaths = MutableStateFlow<List<String>>(emptyList())
-    private val _isAccessibilityEnabled = MutableStateFlow(phoneActionHandler.isAccessibilityEnabled())
-    private val _isNotificationAccessEnabled = MutableStateFlow(phoneActionHandler.isNotificationAccessEnabled())
     private val _isFullChatVisible = MutableStateFlow(false)
     private val _actionBanner = MutableStateFlow<ActionBannerState?>(null)
     private val _isLiveCameraActive = MutableStateFlow(false)
     private val _liveCameraFacingBack = MutableStateFlow(true)
-
-    val autoReplyLogs: StateFlow<List<AutoReplySummary>> = IncomingMessageHub.autoReplyLogs
 
     val offlineNotes: StateFlow<List<OfflineNoteEntity>> = offlineRepository.notesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
@@ -360,8 +334,8 @@ class BondhuViewModel(
     private val _requestLiveCameraEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
     val requestLiveCameraEvent: SharedFlow<Unit> = _requestLiveCameraEvent.asSharedFlow()
 
-    private val _requestScreenShareEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
-    val requestScreenShareEvent: SharedFlow<Unit> = _requestScreenShareEvent.asSharedFlow()
+    private val _requestPhotoPickerEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
+    val requestPhotoPickerEvent: SharedFlow<Unit> = _requestPhotoPickerEvent.asSharedFlow()
 
     private val initialMissingKey = settingsRepository.getGeminiApiKey().isBlank()
     private val _showSettingsDialog = MutableStateFlow(false)
@@ -432,37 +406,23 @@ class BondhuViewModel(
         DialogNoticeState(notice, failedPrompt, showSettings, settingsMsg, isGenImage)
     }
 
-    private val accessibilityStatusFlow = combine(
-        _isAccessibilityEnabled,
-        AccessibilityAutomationBridge.isServiceConnected
-    ) { cached, live -> cached || live }
-
-    private val notificationAccessStatusFlow = combine(
-        _isNotificationAccessEnabled,
-        IncomingMessageHub.isListenerConnected
-    ) { cached, live -> cached || live }
-
     private val visionStatusFlow = combine(
         _isLiveCameraActive,
-        _liveCameraFacingBack,
-        LiveVisionHub.isScreenShareActive,
-        LiveVisionHub.latestScreenFramePath
-    ) { liveCam, backCam, screenActive, screenFrame ->
-        VisionUiFlags(liveCam, backCam, screenActive, screenFrame)
+        _liveCameraFacingBack
+    ) { liveCam, backCam ->
+        VisionUiFlags(liveCam, backCam)
     }
 
-    private val attachmentAndAccessibilityFlow = combine(
+    private val attachmentAndUiFlow = combine(
         _pendingAttachmentPaths,
-        accessibilityStatusFlow,
-        notificationAccessStatusFlow,
         _isFullChatVisible,
         _actionBanner
-    ) { attachmentPaths, accEnabled, notifEnabled, isFullChat, actionBanner ->
-        AttachmentAndUiFlags(attachmentPaths, accEnabled, notifEnabled, isFullChat, actionBanner)
+    ) { attachmentPaths, isFullChat, actionBanner ->
+        AttachmentAndUiFlags(attachmentPaths, isFullChat, actionBanner)
     }
 
     private val combinedUiFlagsFlow = combine(
-        attachmentAndAccessibilityFlow,
+        attachmentAndUiFlow,
         visionStatusFlow
     ) { attachState, visionState ->
         attachState to visionState
@@ -501,14 +461,10 @@ class BondhuViewModel(
             isGeneratingImage = isGeneratingImage,
             pendingAttachmentPath = attachState.pendingAttachmentPaths.firstOrNull(),
             pendingAttachmentPaths = attachState.pendingAttachmentPaths,
-            isAccessibilityEnabled = attachState.isAccessibilityEnabled,
-            isNotificationAccessEnabled = attachState.isNotificationAccessEnabled,
             isFullChatVisible = attachState.isFullChatVisible,
             actionBanner = attachState.actionBanner,
             isLiveCameraActive = visionState.isLiveCameraActive,
             liveCameraFacingBack = visionState.liveCameraFacingBack,
-            isScreenShareActive = visionState.isScreenShareActive,
-            latestScreenFramePath = visionState.latestScreenFramePath,
             cartesiaStatus = voiceState.cartesiaStatus
         )
     }.stateIn(
@@ -516,9 +472,7 @@ class BondhuViewModel(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = BondhuUiState(
             showSettingsDialog = false,
-            settingsPromptMessage = if (initialMissingKey) MISSING_API_KEY_MESSAGE else null,
-            isAccessibilityEnabled = runCatching { phoneActionHandler.isAccessibilityEnabled() }.getOrDefault(false),
-            isNotificationAccessEnabled = runCatching { phoneActionHandler.isNotificationAccessEnabled() }.getOrDefault(false)
+            settingsPromptMessage = if (initialMissingKey) MISSING_API_KEY_MESSAGE else null
         )
     )
 
@@ -563,44 +517,6 @@ class BondhuViewModel(
             }
         }
         viewModelScope.launch {
-            AccessibilityAutomationBridge.returnedFromTask.collect { notice ->
-                _isFullChatVisible.value = false
-                _aiState.value = AiRequestState.Success(notice)
-                val settings = uiState.value.settings
-                if (settings.voiceRepliesEnabled) {
-                    voiceController.speak(
-                        text = notice,
-                        speechRate = settings.speechRate,
-                        preferMaleVoice = settings.preferMaleVoice
-                    )
-                } else if (settings.alwaysListeningEnabled) {
-                    scheduleAutoListenRestart(450L)
-                }
-            }
-        }
-        viewModelScope.launch {
-            IncomingMessageHub.autoReplyEvents.collect { summary ->
-                val now = System.currentTimeMillis()
-                val logText = when (summary.status) {
-                    AutoReplyStatus.SENT ->
-                        "${summary.appLabel}-এ ${summary.senderName}-কে অটো রিপ্লাই: \"${summary.replyText}\""
-                    AutoReplyStatus.FAILED ->
-                        "${summary.appLabel}-এ ${summary.senderName}-কে অটো রিপ্লাই পাঠানো যায়নি (${summary.note})"
-                    else -> return@collect
-                }
-                if (summary.status == AutoReplyStatus.SENT) {
-                    val turn = ChatTurn(
-                        id = UUID.randomUUID().toString(),
-                        isUser = false,
-                        text = logText,
-                        createdAt = now
-                    )
-                    chatRepository.saveTurn(turn, createdAt = now)
-                }
-                _aiState.value = AiRequestState.Success(logText)
-            }
-        }
-        viewModelScope.launch {
             voiceController.cartesiaFailureNotice.collect { notice ->
                 val now = System.currentTimeMillis()
                 if (notice != lastCartesiaNoticeText || now - lastCartesiaNoticeTimeMs > 45_000L) {
@@ -622,89 +538,6 @@ class BondhuViewModel(
         ) {
             scheduleAutoListenRestart(300L)
         }
-    }
-
-    fun refreshAccessibilityStatus() {
-        _isAccessibilityEnabled.value = phoneActionHandler.isAccessibilityEnabled()
-        _isNotificationAccessEnabled.value = phoneActionHandler.isNotificationAccessEnabled()
-    }
-
-    fun openAccessibilitySettings() {
-        phoneActionHandler.openAccessibilitySettings()
-    }
-
-    fun openNotificationListenerSettings() {
-        phoneActionHandler.openNotificationListenerSettings()
-    }
-
-    fun setAutoReplyMessagesEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setAutoReplyMessagesEnabled(enabled)
-        }
-        if (enabled && !phoneActionHandler.isNotificationAccessEnabled()) {
-            _transientNotice.value = "অটো রিপ্লাইয়ের জন্য একবার Notification Access দিন।"
-            phoneActionHandler.openNotificationListenerSettings()
-        }
-    }
-
-    fun setAutoReplyMode(mode: AutoReplyMode) {
-        viewModelScope.launch {
-            settingsRepository.setAutoReplyMode(mode)
-        }
-    }
-
-    fun setAutoReplyDefaultText(text: String) {
-        viewModelScope.launch {
-            settingsRepository.setAutoReplyDefaultText(text)
-        }
-    }
-
-    fun addAutoReplyRule(contactName: String, customReply: String, isPriority: Boolean = false) {
-        viewModelScope.launch {
-            settingsRepository.addAutoReplyRule(contactName, customReply, isPriority)
-        }
-    }
-
-    private fun applyTalkToContactsConfig(prepared: PhoneActionResult.TalkToContactsPrepared) {
-        viewModelScope.launch {
-            prepared.resolvedContactNames.forEach { contactName ->
-                settingsRepository.addAutoReplyRule(
-                    contactName = contactName,
-                    customReply = "",
-                    isPriority = true
-                )
-            }
-            settingsRepository.setAutoReplyMode(AutoReplyMode.SPECIFIC_CONTACTS)
-            settingsRepository.setAutoReplyMessagesEnabled(true)
-        }
-    }
-
-    fun toggleAutoReplyRulePriority(ruleId: String) {
-        viewModelScope.launch {
-            settingsRepository.toggleAutoReplyRulePriority(ruleId)
-        }
-    }
-
-    fun setQuietHoursEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setQuietHoursEnabled(enabled)
-        }
-    }
-
-    fun setQuietHoursWindow(startMinutes: Int, endMinutes: Int) {
-        viewModelScope.launch {
-            settingsRepository.setQuietHoursWindow(startMinutes, endMinutes)
-        }
-    }
-
-    fun removeAutoReplyRule(ruleId: String) {
-        viewModelScope.launch {
-            settingsRepository.removeAutoReplyRule(ruleId)
-        }
-    }
-
-    fun clearAutoReplyLogs() {
-        IncomingMessageHub.clearLogs()
     }
 
     fun onContactsPermissionResult(granted: Boolean) {
@@ -830,83 +663,6 @@ class BondhuViewModel(
         }
     }
 
-    fun onScreenSharePermissionResult(resultCode: Int, data: Intent?) {
-        if (resultCode == android.app.Activity.RESULT_OK && data != null) {
-            BondhuScreenShareService.start(appContext, resultCode, data)
-            showActionBanner(
-                type = ActionBannerType.STARTED,
-                title = "SHARE SCREEN",
-                message = "স্ক্রিন শেয়ার চালু হয়েছে — এখন যেকোনো প্রশ্ন করলে স্ক্রিন দেখে উত্তর দেবো।"
-            )
-        } else {
-            LiveVisionHub.setScreenShareActive(false)
-            showActionBanner(
-                type = ActionBannerType.NOT_FOUND,
-                title = "Share Screen",
-                message = "স্ক্রিন শেয়ার অনুমতি দেওয়া হয়নি।"
-            )
-        }
-    }
-
-    fun stopScreenShare() {
-        BondhuScreenShareService.stop(appContext)
-        showActionBanner(
-            type = ActionBannerType.STARTED,
-            title = "SHARE SCREEN",
-            message = "স্ক্রিন শেয়ার বন্ধ করা হয়েছে।"
-        )
-    }
-
-    fun analyzeCurrentScreenFrame(customPrompt: String? = null) {
-        val prompt = customPrompt?.trim()?.takeIf { it.isNotEmpty() }
-            ?: _inputText.value.trim().takeIf { it.isNotEmpty() }
-            ?: "আমার স্ক্রিনে কী দেখা যাচ্ছে? মূল বিষয় বা সমস্যা বাংলায় বলো।"
-        _inputText.value = ""
-
-        val apiKey = settingsRepository.getGeminiApiKey()
-        val isConnected = networkChecker.isConnected()
-        val activeSettings = uiState.value.settings
-        if (apiKey.isBlank()) {
-            _transientNotice.value = MISSING_API_KEY_MESSAGE
-            _settingsPromptMessage.value = MISSING_API_KEY_MESSAGE
-            _showSettingsDialog.value = true
-            return
-        }
-        if (!isConnected) {
-            _transientNotice.value = OFFLINE_BANNER_MESSAGE
-            if (activeSettings.voiceRepliesEnabled) {
-                voiceController.speak(
-                    text = OFFLINE_BENGALI_SPEECH,
-                    speechRate = activeSettings.speechRate,
-                    preferMaleVoice = activeSettings.preferMaleVoice
-                )
-            }
-            return
-        }
-
-        val framePath = LiveVisionHub.latestScreenFramePath.value
-        if (framePath.isNullOrBlank()) {
-            showActionBanner(
-                type = ActionBannerType.NOT_FOUND,
-                title = "Share Screen",
-                message = "স্ক্রিন ফ্রেম এখনো ক্যাপচার হয়নি — একটু পর আবার চাপ দিন।"
-            )
-            return
-        }
-        showActionBanner(
-            type = ActionBannerType.STARTED,
-            title = "SHARE SCREEN",
-            message = "স্ক্রিন বিশ্লেষণ করছি…"
-        )
-        continueWithGeminiRequest(
-            cleanPrompt = prompt,
-            attachedPath = framePath,
-            apiKey = apiKey,
-            activeSettings = activeSettings,
-            visualSource = VisualInputSource.SHARE_SCREEN
-        )
-    }
-
     fun onLocationPermissionResult(granted: Boolean) {
         val retryPrompt = deferredLocationQueryPrompt
         deferredLocationQueryPrompt = null
@@ -947,7 +703,6 @@ class BondhuViewModel(
     }
 
     fun openSettings(promptMessage: String? = null) {
-        refreshAccessibilityStatus()
         _settingsPromptMessage.value = promptMessage ?: if (settingsRepository.getGeminiApiKey().isBlank()) {
             MISSING_API_KEY_MESSAGE
         } else {
@@ -1469,24 +1224,7 @@ class BondhuViewModel(
             return
         }
 
-        // 0d. Voice commands to enable/disable Auto-Reply for incoming friend messages
-        if (attachedPath.isNullOrBlank() && AUTO_REPLY_ON_CMD_REGEX.containsMatchIn(cleanPrompt)) {
-            setAutoReplyMessagesEnabled(true)
-            val reply = if (phoneActionHandler.isNotificationAccessEnabled()) {
-                "বন্ধুদের মেসেজের অটো রিপ্লাই চালু করেছি।"
-            } else {
-                "অটো রিপ্লাই চালু করতে Notification Access দিন।"
-            }
-            saveAndSpeakSimpleReply(cleanPrompt, reply, activeSettings, restartAfter = true)
-            return
-        }
-        if (attachedPath.isNullOrBlank() && AUTO_REPLY_OFF_CMD_REGEX.containsMatchIn(cleanPrompt)) {
-            setAutoReplyMessagesEnabled(false)
-            saveAndSpeakSimpleReply(cleanPrompt, "অটো রিপ্লাই বন্ধ করেছি।", activeSettings, restartAfter = true)
-            return
-        }
-
-        // 0e. Voice/text commands to open Live Camera or Share Screen, or visual look queries when inactive
+        // 0d. Voice/text commands to open Live Camera or Photo/Screenshot Picker
         if (attachedPath.isNullOrBlank() && LIVE_CAMERA_START_CMD_REGEX.containsMatchIn(cleanPrompt)) {
             _requestLiveCameraEvent.tryEmit(Unit)
             saveAndSpeakSimpleReply(
@@ -1497,11 +1235,11 @@ class BondhuViewModel(
             )
             return
         }
-        if (attachedPath.isNullOrBlank() && SHARE_SCREEN_START_CMD_REGEX.containsMatchIn(cleanPrompt)) {
-            _requestScreenShareEvent.tryEmit(Unit)
+        if (attachedPath.isNullOrBlank() && PHOTO_SCREEN_CMD_REGEX.containsMatchIn(cleanPrompt)) {
+            _requestPhotoPickerEvent.tryEmit(Unit)
             saveAndSpeakSimpleReply(
                 userText = cleanPrompt,
-                assistantText = "স্ক্রিন শেয়ার চালু করতে অনুমতি দাও, তারপর তোমার স্ক্রিন দেখে সাহায্য করবো।",
+                assistantText = "স্ক্রিনশট বা ছবি বেছে নাও — সাথে সাথে দেখে বাংলায় উত্তর দিচ্ছি!",
                 activeSettings = activeSettings,
                 restartAfter = true
             )
@@ -1521,13 +1259,12 @@ class BondhuViewModel(
             return
         }
         if (attachedPath.isNullOrBlank() &&
-            !LiveVisionHub.isScreenShareActive.value &&
             VISUAL_SCREEN_LOOK_REGEX.containsMatchIn(cleanPrompt)
         ) {
-            _requestScreenShareEvent.tryEmit(Unit)
+            _requestPhotoPickerEvent.tryEmit(Unit)
             saveAndSpeakSimpleReply(
                 userText = cleanPrompt,
-                assistantText = "স্ক্রিন শেয়ারের অনুমতি দাও — অনুমতি দিলেই তোমার স্ক্রিন দেখে বলে দেবো!",
+                assistantText = "তোমার স্ক্রিনশট বা ছবি বেছে নাও — সাথে সাথে দেখে বলে দিচ্ছি!",
                 activeSettings = activeSettings,
                 restartAfter = true
             )
@@ -1640,7 +1377,6 @@ class BondhuViewModel(
                     return
                 }
                 is PhoneActionResult.TalkToContactsPrepared -> {
-                    applyTalkToContactsConfig(phoneAction)
                     showActionBanner(
                         type = ActionBannerType.STARTED,
                         title = "${phoneAction.app.enName} Smart Chat",
@@ -1686,10 +1422,9 @@ class BondhuViewModel(
         val isConnected = networkChecker.isConnected()
         val apiKey = settingsRepository.getGeminiApiKey()
         val liveCamOn = _isLiveCameraActive.value
-        val screenShareOn = LiveVisionHub.isScreenShareActive.value
 
-        // 1c. If Live Camera or Share Screen is active, automatically grab visual frame and send to Gemini Multimodal
-        if (attachedPath.isNullOrBlank() && (liveCamOn || screenShareOn)) {
+        // 1c. If Live Camera is active, automatically grab visual frame and send to Gemini Multimodal
+        if (attachedPath.isNullOrBlank() && liveCamOn) {
             if (apiKey.isBlank()) {
                 _aiState.value = AiRequestState.Idle
                 _transientNotice.value = MISSING_API_KEY_MESSAGE
@@ -1711,20 +1446,12 @@ class BondhuViewModel(
                 return
             }
             viewModelScope.launch {
-                val (framePath, visualSource) = if (liveCamOn) {
-                    LiveVisionHub.captureFreshCameraFrameOrLatest() to VisualInputSource.LIVE_CAMERA
-                } else {
-                    LiveVisionHub.latestScreenFramePath.value to VisualInputSource.SHARE_SCREEN
-                }
+                val framePath = LiveVisionHub.captureFreshCameraFrameOrLatest()
                 if (framePath != null) {
                     showActionBanner(
                         type = ActionBannerType.STARTED,
-                        title = if (visualSource == VisualInputSource.LIVE_CAMERA) "LIVE CAMERA" else "SHARE SCREEN",
-                        message = if (visualSource == VisualInputSource.LIVE_CAMERA) {
-                            "ক্যামেরা ফ্রেম দেখে উত্তর দিচ্ছি…"
-                        } else {
-                            "স্ক্রিন দেখে উত্তর দিচ্ছি…"
-                        }
+                        title = "LIVE CAMERA",
+                        message = "ক্যামেরা ফ্রেম দেখে উত্তর দিচ্ছি…"
                     )
                 }
                 continueWithGeminiRequest(
@@ -1732,7 +1459,7 @@ class BondhuViewModel(
                     attachedPath = framePath,
                     apiKey = apiKey,
                     activeSettings = activeSettings,
-                    visualSource = visualSource
+                    visualSource = VisualInputSource.LIVE_CAMERA
                 )
             }
             return
@@ -1932,7 +1659,6 @@ class BondhuViewModel(
                                 TalkToContactsCommand(app = targetApp, contactNames = names),
                                 isBengali = isBengali
                             )
-                            applyTalkToContactsConfig(prepared)
                             showActionBanner(
                                 type = ActionBannerType.STARTED,
                                 title = "${prepared.app.enName} Smart Chat",
@@ -2681,17 +2407,13 @@ class BondhuViewModel(
 
     private data class AttachmentAndUiFlags(
         val pendingAttachmentPaths: List<String>,
-        val isAccessibilityEnabled: Boolean,
-        val isNotificationAccessEnabled: Boolean,
         val isFullChatVisible: Boolean,
         val actionBanner: ActionBannerState?
     )
 
     private data class VisionUiFlags(
         val isLiveCameraActive: Boolean,
-        val liveCameraFacingBack: Boolean,
-        val isScreenShareActive: Boolean,
-        val latestScreenFramePath: String?
+        val liveCameraFacingBack: Boolean
     )
 
     private data class DialogNoticeState(

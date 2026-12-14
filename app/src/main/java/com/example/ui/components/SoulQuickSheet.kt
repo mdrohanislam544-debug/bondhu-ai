@@ -14,17 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Hearing
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.RecordVoiceOver
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -49,15 +45,10 @@ import com.example.ui.theme.LocalBondhuColors
 @Composable
 fun SoulQuickSheet(
     settings: BondhuSettings,
-    isAccessibilityEnabled: Boolean,
-    isNotificationAccessEnabled: Boolean,
     onSelectPersona: (AvatarPersonaMode) -> Unit,
     onAssistantToneChange: (AssistantTone) -> Unit,
     onAlwaysListeningToggle: (Boolean) -> Unit,
     onVoiceRepliesToggle: (Boolean) -> Unit,
-    onAutoReplyToggle: (Boolean) -> Unit,
-    onOpenAccessibilitySettings: () -> Unit,
-    onOpenNotificationAccessSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val bondhuColors = LocalBondhuColors.current
@@ -263,95 +254,6 @@ fun SoulQuickSheet(
                             checkedThumbColor = Color.Black,
                             checkedTrackColor = bondhuColors.hudGreen
                         )
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.NotificationsActive,
-                            contentDescription = null,
-                            tint = bondhuColors.hudCyan
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_auto_reply_title),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Switch(
-                        checked = settings.autoReplyMessagesEnabled,
-                        onCheckedChange = onAutoReplyToggle,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.Black,
-                            checkedTrackColor = bondhuColors.hudCyan
-                        )
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onOpenNotificationAccessSettings,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(
-                        1.dp,
-                        if (isNotificationAccessEnabled) bondhuColors.hudGreen else bondhuColors.hudCyan
-                    ),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = if (isNotificationAccessEnabled) bondhuColors.hudGreen else bondhuColors.hudCyan
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.NotificationsActive,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = stringResource(
-                            if (isNotificationAccessEnabled) R.string.settings_notification_access_manage
-                            else R.string.settings_notification_access_button
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(start = 8.dp)
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onOpenAccessibilitySettings,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(
-                        1.dp,
-                        if (isAccessibilityEnabled) bondhuColors.hudGreen else bondhuColors.hudCyan
-                    ),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = if (isAccessibilityEnabled) bondhuColors.hudGreen else bondhuColors.hudCyan
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AccessibilityNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = stringResource(
-                            if (isAccessibilityEnabled) R.string.settings_hands_free_manage
-                            else R.string.settings_hands_free_button
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(start = 8.dp)
                     )
                 }
             }

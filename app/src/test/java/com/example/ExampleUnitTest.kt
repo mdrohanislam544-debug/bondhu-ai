@@ -855,7 +855,7 @@ class ExampleUnitTest {
             history = emptyList(),
             userPrompt = "আপনি করতে পারছেন না?"
         )
-        assertTrue(defaultGemmaPrompt.contains("BondhuAccessibilityService"))
+        assertFalse(defaultGemmaPrompt.contains("BondhuAccessibilityService"))
         assertTrue(defaultGemmaPrompt.contains("AUTO_FILL_FIVERR"))
         assertTrue(defaultGemmaPrompt.contains("SHOW_IMAGE"))
         assertTrue(defaultGemmaPrompt.contains("SEARCH_YOUTUBE"))

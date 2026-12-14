@@ -105,7 +105,7 @@
     <string name="hud_brand_title">BONDHU AI</string>
     <string name="hud_log_button">LOG</string>
     <string name="hud_live_camera">LIVE CAMERA</string>
-    <string name="hud_share_screen">SHARE SCREEN</string>
+    <string name="hud_share_screen">PHOTO SCREEN</string>
     <string name="hud_transcript_title">TRANSCRIPT</string>
     <string name="hud_transcript_ai_label">BONDHU</string>
     <string name="hud_transcript_user_label">YOU</string>
@@ -200,5 +200,5 @@
     <string name="hero_bondhu_listening">Listening…</string>
     <string name="hero_bondhu_thinking">Thinking…</string>
     <string name="hero_bondhu_speaking">Speaking…</string>
-    <string name="hero_bondhu_subtitle">Created by Rohan • Voice &amp; Screen Bridge</string>
+    <string name="hero_bondhu_subtitle">Created by Rohan • Voice &amp; Vision Assistant</string>
 </resources>

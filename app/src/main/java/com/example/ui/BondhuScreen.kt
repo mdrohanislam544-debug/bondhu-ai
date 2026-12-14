@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.speech.RecognizerIntent
@@ -83,8 +82,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ui.components.ActionStatusBanner
-import com.example.ui.components.AutoReplyConfigSheet
-import com.example.ui.components.AutoReplyHudCard
 import com.example.ui.components.BottomHudCardsRow
 import com.example.ui.components.BottomInputBar
 import com.example.ui.components.ChatConversationFeed
@@ -95,7 +92,6 @@ import com.example.ui.components.CyberHudTopBar
 import com.example.ui.components.DualCameraScreenBar
 import com.example.ui.components.LiveCameraVisionPanel
 import com.example.ui.components.MfsPaymentConfirmCard
-import com.example.ui.components.ScreenShareStatusCard
 import com.example.ui.components.SettingsBottomSheet
 import com.example.ui.components.SoulQuickSheet
 import com.example.ui.components.ToolsVaultSheet
@@ -114,7 +110,6 @@ fun BondhuScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val autoReplyLogs by viewModel.autoReplyLogs.collectAsStateWithLifecycle()
     val offlineNotes by viewModel.offlineNotes.collectAsStateWithLifecycle()
     val offlineTransactions by viewModel.offlineTransactions.collectAsStateWithLifecycle()
     val offlineKnowledge by viewModel.offlineKnowledge.collectAsStateWithLifecycle()
@@ -132,7 +127,6 @@ fun BondhuScreen(
 
     var showHistorySheet by remember { mutableStateOf(false) }
     var showSoulSheet by remember { mutableStateOf(false) }
-    var showAutoReplySheet by remember { mutableStateOf(false) }
     var showImagePromptDialog by remember { mutableStateOf(false) }
     var draftImagePrompt by remember { mutableStateOf("") }
     var draftReferenceImagePaths by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -330,33 +324,6 @@ fun BondhuScreen(
         }
     }
 
-    val screenShareLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        viewModel.onScreenSharePermissionResult(result.resultCode, result.data)
-    }
-
-    val requestScreenShareCapture: () -> Unit = {
-        runCatching {
-            val manager = context.getSystemService(MediaProjectionManager::class.java)
-            if (manager != null) {
-                screenShareLauncher.launch(manager.createScreenCaptureIntent())
-            } else {
-                viewModel.showNotice("এই ডিভাইসে স্ক্রিন শেয়ারিং সাপোর্টেড নয়।")
-            }
-        }.onFailure {
-            viewModel.showNotice("স্ক্রিন শেয়ার চালু করা যায়নি।")
-        }
-    }
-
-    val startOrToggleScreenShare: () -> Unit = {
-        if (viewModel.uiState.value.isScreenShareActive) {
-            viewModel.stopScreenShare()
-        } else {
-            requestScreenShareCapture()
-        }
-    }
-
     val requestMicPermission: () -> Unit = {
         val perms = buildList {
             add(Manifest.permission.RECORD_AUDIO)
@@ -369,7 +336,6 @@ fun BondhuScreen(
 
     LaunchedEffect(Unit) {
         viewModel.syncMicPermission(hasRecordPermission())
-        viewModel.refreshAccessibilityStatus()
         viewModel.requestLocationPermissionEvent.collect {
             locationPermissionLauncher.launch(
                 arrayOf(
@@ -406,10 +372,8 @@ fun BondhuScreen(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.requestScreenShareEvent.collect {
-            if (!viewModel.uiState.value.isScreenShareActive) {
-                requestScreenShareCapture()
-            }
+        viewModel.requestPhotoPickerEvent.collect {
+            launchPhotoPicker()
         }
     }
 
@@ -427,7 +391,6 @@ fun BondhuScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.syncMicPermission(hasRecordPermission())
-                viewModel.refreshAccessibilityStatus()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -515,15 +478,6 @@ fun BondhuScreen(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                             )
                         }
-                        if (uiState.isScreenShareActive) {
-                            ScreenShareStatusCard(
-                                latestFramePath = uiState.latestScreenFramePath,
-                                isBusy = uiState.orbMode == OrbMode.THINKING,
-                                onAnalyzeScreenNow = { viewModel.analyzeCurrentScreenFrame() },
-                                onStopScreenShare = viewModel::stopScreenShare,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-                            )
-                        }
                         ChatConversationFeed(
                             turns = uiState.turns,
                             aiState = uiState.aiState,
@@ -541,7 +495,6 @@ fun BondhuScreen(
                             actionBanner = uiState.actionBanner,
                             onDismissActionBanner = viewModel::dismissActionBanner,
                             onAutoFillFiverr = viewModel::autoFillFiverrFromTurn,
-                            onOpenAccessibilitySettings = viewModel::openAccessibilitySettings,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -568,9 +521,9 @@ fun BondhuScreen(
                         ) {
                             DualCameraScreenBar(
                                 isLiveCameraActive = uiState.isLiveCameraActive,
-                                isScreenShareActive = uiState.isScreenShareActive,
+                                isScreenShareActive = false,
                                 onLiveCameraClick = startOrToggleLiveCamera,
-                                onShareScreenClick = startOrToggleScreenShare
+                                onShareScreenClick = launchPhotoPicker
                             )
 
                             VoiceGenderSwitchBar(
@@ -602,19 +555,9 @@ fun BondhuScreen(
                             )
                         }
 
-                        if (uiState.isScreenShareActive) {
-                            ScreenShareStatusCard(
-                                latestFramePath = uiState.latestScreenFramePath,
-                                isBusy = uiState.orbMode == OrbMode.THINKING,
-                                onAnalyzeScreenNow = { viewModel.analyzeCurrentScreenFrame() },
-                                onStopScreenShare = viewModel::stopScreenShare
-                            )
-                        }
-
                         ActionStatusBanner(
                             banner = uiState.actionBanner,
-                            onDismiss = viewModel::dismissActionBanner,
-                            onOpenAccessibilitySettings = viewModel::openAccessibilitySettings
+                            onDismiss = viewModel::dismissActionBanner
                         )
 
                         CircuitHubSection(
@@ -703,15 +646,6 @@ fun BondhuScreen(
                             txCount = offlineTransactions.size,
                             filesCount = managedFiles.size,
                             onOpenTab = viewModel::openToolsVault
-                        )
-
-                        AutoReplyHudCard(
-                            settings = uiState.settings,
-                            isNotificationAccessEnabled = uiState.isNotificationAccessEnabled,
-                            logs = autoReplyLogs,
-                            onToggleAutoReply = viewModel::setAutoReplyMessagesEnabled,
-                            onOpenNotificationSettings = viewModel::openNotificationListenerSettings,
-                            onOpenRulesAndLogsSheet = { showAutoReplySheet = true }
                         )
 
                         BottomHudCardsRow(
@@ -1057,8 +991,6 @@ fun BondhuScreen(
     if (showSoulSheet) {
         SoulQuickSheet(
             settings = uiState.settings,
-            isAccessibilityEnabled = uiState.isAccessibilityEnabled,
-            isNotificationAccessEnabled = uiState.isNotificationAccessEnabled,
             onSelectPersona = viewModel::setAvatarPersonaMode,
             onAssistantToneChange = viewModel::setAssistantTone,
             onAlwaysListeningToggle = { enabled ->
@@ -1073,9 +1005,6 @@ fun BondhuScreen(
                 }
             },
             onVoiceRepliesToggle = viewModel::setVoiceRepliesEnabled,
-            onAutoReplyToggle = viewModel::setAutoReplyMessagesEnabled,
-            onOpenAccessibilitySettings = viewModel::openAccessibilitySettings,
-            onOpenNotificationAccessSettings = viewModel::openNotificationListenerSettings,
             onDismiss = { showSoulSheet = false }
         )
     }
@@ -1086,8 +1015,6 @@ fun BondhuScreen(
             cartesiaStatus = uiState.cartesiaStatus,
             apiKeyPromptMessage = uiState.settingsPromptMessage,
             hasConversation = uiState.turns.isNotEmpty(),
-            isAccessibilityEnabled = uiState.isAccessibilityEnabled,
-            isNotificationAccessEnabled = uiState.isNotificationAccessEnabled,
             onSaveApiKey = viewModel::saveGeminiApiKey,
             onSaveCartesiaApiKey = viewModel::saveCartesiaApiKey,
             onTestCartesiaVoice = viewModel::testCartesiaVoice,
@@ -1104,38 +1031,12 @@ fun BondhuScreen(
                     )
                 }
             },
-            onAutoReplyToggle = viewModel::setAutoReplyMessagesEnabled,
-            onOpenAccessibilitySettings = viewModel::openAccessibilitySettings,
-            onOpenNotificationAccessSettings = viewModel::openNotificationListenerSettings,
-            onManageAutoReplyRules = {
-                viewModel.dismissSettings()
-                showAutoReplySheet = true
-            },
             onSpeechRateChange = viewModel::setSpeechRate,
             onVoiceInputLanguageChange = viewModel::setVoiceInputLanguage,
             onOrbPulseSpeedChange = viewModel::setOrbPulseSpeed,
             onAssistantToneChange = viewModel::setAssistantTone,
             onClearConversation = viewModel::clearConversation,
             onDismiss = viewModel::dismissSettings
-        )
-    }
-
-    if (showAutoReplySheet) {
-        AutoReplyConfigSheet(
-            settings = uiState.settings,
-            isNotificationAccessEnabled = uiState.isNotificationAccessEnabled,
-            logs = autoReplyLogs,
-            onToggleAutoReply = viewModel::setAutoReplyMessagesEnabled,
-            onModeChange = viewModel::setAutoReplyMode,
-            onSaveDefaultText = viewModel::setAutoReplyDefaultText,
-            onAddRule = viewModel::addAutoReplyRule,
-            onToggleRulePriority = viewModel::toggleAutoReplyRulePriority,
-            onRemoveRule = viewModel::removeAutoReplyRule,
-            onToggleQuietHours = viewModel::setQuietHoursEnabled,
-            onQuietWindowChange = viewModel::setQuietHoursWindow,
-            onClearLogs = viewModel::clearAutoReplyLogs,
-            onOpenNotificationSettings = viewModel::openNotificationListenerSettings,
-            onDismiss = { showAutoReplySheet = false }
         )
     }
 

@@ -18,28 +18,28 @@ enum class MfsProvider(
     BKASH(
         displayName = "bKash",
         bnName = "বিকাশ",
-        packages = listOf("com.bKash.customerapp"),
+        packages = emptyList(),
         ussdCode = "*247#",
         aliases = listOf("bkash", "b-kash", "বিকাশ", "বিকাশে")
     ),
     NAGAD(
         displayName = "Nagad",
         bnName = "নগদ",
-        packages = listOf("com.konasl.nagad"),
+        packages = emptyList(),
         ussdCode = "*167#",
         aliases = listOf("nagad", "নগদ", "নগদে")
     ),
     ROCKET(
         displayName = "Rocket",
         bnName = "রকেট",
-        packages = listOf("com.dbbl.rocket"),
+        packages = emptyList(),
         ussdCode = "*322#",
         aliases = listOf("rocket", "রকেট", "রকেটে")
     ),
     UPAY(
         displayName = "Upay",
         bnName = "উপায়",
-        packages = listOf("com.ucb.upay.customer"),
+        packages = emptyList(),
         ussdCode = "*268#",
         aliases = listOf("upay", "উপায়", "উপায়", "উপায়ে")
     );
@@ -174,8 +174,18 @@ object MfsPaymentHelper {
             cm?.setPrimaryClip(ClipData.newPlainText("MFS Number", phone))
         }
         val pm = appContext.packageManager
-        for (pkg in payment.provider.packages) {
-            val launch = pm.getLaunchIntentForPackage(pkg)?.apply {
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val activities = runCatching { pm.queryIntentActivities(launcherIntent, 0) }.getOrNull().orEmpty()
+        val matchTerms = listOf(payment.provider.displayName, payment.provider.bnName) + payment.provider.aliases
+        val matchedPkg = activities.firstOrNull { resolveInfo ->
+            val pkg = resolveInfo.activityInfo?.packageName ?: return@firstOrNull false
+            if (pkg == appContext.packageName) return@firstOrNull false
+            val label = runCatching { resolveInfo.loadLabel(pm).toString() }.getOrDefault("")
+            matchTerms.any { term -> label.contains(term, ignoreCase = true) }
+        }?.activityInfo?.packageName
+
+        if (matchedPkg != null) {
+            val launch = pm.getLaunchIntentForPackage(matchedPkg)?.apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             if (launch != null) {

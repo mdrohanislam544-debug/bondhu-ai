@@ -30,11 +30,9 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Hearing
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.Button
@@ -93,18 +91,12 @@ fun SettingsBottomSheet(
     cartesiaStatus: CartesiaTtsStatus,
     apiKeyPromptMessage: String?,
     hasConversation: Boolean,
-    isAccessibilityEnabled: Boolean,
-    isNotificationAccessEnabled: Boolean,
     onSaveApiKey: (String) -> Unit,
     onSaveCartesiaApiKey: (String) -> Unit,
     onTestCartesiaVoice: (Boolean) -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onVoiceRepliesToggle: (Boolean) -> Unit,
     onAlwaysListeningToggle: (Boolean) -> Unit,
-    onAutoReplyToggle: (Boolean) -> Unit,
-    onOpenAccessibilitySettings: () -> Unit,
-    onOpenNotificationAccessSettings: () -> Unit,
-    onManageAutoReplyRules: () -> Unit,
     onSpeechRateChange: (Float) -> Unit,
     onVoiceInputLanguageChange: (VoiceInputLanguage) -> Unit,
     onOrbPulseSpeedChange: (OrbPulseSpeed) -> Unit,
@@ -603,182 +595,6 @@ fun SettingsBottomSheet(
 
             if (!needsCartesiaAttention) {
                 renderCartesiaCard()
-            }
-
-            // Hands-Free Device Control (Accessibility Service) Card
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(bondhuColors.cardSurface)
-                    .border(
-                        width = 1.dp,
-                        color = if (isAccessibilityEnabled) MintTeal.copy(alpha = 0.45f) else bondhuColors.cardBorder,
-                        shape = RoundedCornerShape(22.dp)
-                    )
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AccessibilityNew,
-                        contentDescription = null,
-                        tint = if (isAccessibilityEnabled) MintTeal else KoreanCobalt,
-                        modifier = Modifier.size(21.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.settings_hands_free_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = stringResource(
-                                if (isAccessibilityEnabled) R.string.settings_hands_free_enabled
-                                else R.string.settings_hands_free_disabled
-                            ),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (isAccessibilityEnabled) MintTeal else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = onOpenAccessibilitySettings,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (isAccessibilityEnabled) MintTeal.copy(alpha = 0.5f) else KoreanCobalt.copy(alpha = 0.5f)
-                    ),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (isAccessibilityEnabled) bondhuColors.mintContainer else bondhuColors.cobaltContainer,
-                        contentColor = if (isAccessibilityEnabled) MintTeal else KoreanCobalt
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("accessibility_settings_button")
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (isAccessibilityEnabled) R.string.settings_hands_free_manage
-                            else R.string.settings_hands_free_button
-                        ),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            }
-
-            // Automatic Friend Reply (Notification Access) Card
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(bondhuColors.cardSurface)
-                    .border(
-                        width = 1.dp,
-                        color = if (settings.autoReplyMessagesEnabled && isNotificationAccessEnabled) {
-                            MintTeal.copy(alpha = 0.45f)
-                        } else {
-                            bondhuColors.cardBorder
-                        },
-                        shape = RoundedCornerShape(22.dp)
-                    )
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.NotificationsActive,
-                            contentDescription = null,
-                            tint = if (isNotificationAccessEnabled) MintTeal else KoreanCobalt,
-                            modifier = Modifier.size(21.dp)
-                        )
-                        Column {
-                            Text(
-                                text = stringResource(R.string.settings_auto_reply_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = stringResource(
-                                    if (isNotificationAccessEnabled) R.string.settings_notification_access_enabled
-                                    else R.string.settings_notification_access_disabled
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (isNotificationAccessEnabled) MintTeal else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Switch(
-                        checked = settings.autoReplyMessagesEnabled,
-                        onCheckedChange = onAutoReplyToggle,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = MintTeal,
-                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            uncheckedBorderColor = bondhuColors.cardBorder
-                        ),
-                        modifier = Modifier.testTag("auto_reply_switch")
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onOpenNotificationAccessSettings,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (isNotificationAccessEnabled) MintTeal.copy(alpha = 0.5f) else KoreanCobalt.copy(alpha = 0.5f)
-                    ),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (isNotificationAccessEnabled) bondhuColors.mintContainer else bondhuColors.cobaltContainer,
-                        contentColor = if (isNotificationAccessEnabled) MintTeal else KoreanCobalt
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("notification_access_button")
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (isNotificationAccessEnabled) R.string.settings_notification_access_manage
-                            else R.string.settings_notification_access_button
-                        ),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onManageAutoReplyRules,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, KoreanCobalt.copy(alpha = 0.45f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = bondhuColors.cobaltContainer,
-                        contentColor = KoreanCobalt
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("settings_manage_auto_reply_button")
-                ) {
-                    Text(
-                        text = stringResource(R.string.hud_auto_reply_manage_rules),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
             }
 
             // Orb Pulse & Assistant Tone Card

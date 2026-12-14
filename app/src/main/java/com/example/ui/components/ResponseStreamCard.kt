@@ -113,8 +113,7 @@ fun ChatConversationFeed(
     modifier: Modifier = Modifier,
     actionBanner: ActionBannerState? = null,
     onDismissActionBanner: () -> Unit = {},
-    onAutoFillFiverr: (String) -> Unit = {},
-    onOpenAccessibilitySettings: () -> Unit = {}
+    onAutoFillFiverr: (String) -> Unit = {}
 ) {
     val listState = rememberLazyListState()
     val bondhuColors = LocalBondhuColors.current
@@ -137,7 +136,6 @@ fun ChatConversationFeed(
         ActionStatusBanner(
             banner = actionBanner,
             onDismiss = onDismissActionBanner,
-            onOpenAccessibilitySettings = onOpenAccessibilitySettings,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
         )
 
@@ -1030,8 +1028,7 @@ fun ConversationHistorySheet(
 fun ActionStatusBanner(
     banner: ActionBannerState?,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-    onOpenAccessibilitySettings: () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
     val bondhuColors = LocalBondhuColors.current
 
@@ -1043,7 +1040,6 @@ fun ActionStatusBanner(
     ) {
         val current = banner ?: return@AnimatedVisibility
         val isNotFound = current.type == ActionBannerType.NOT_FOUND
-        val needsAccessibilityButton = current.message.contains("Accessibility", ignoreCase = true)
         val accent = if (isNotFound) bondhuColors.hudDangerRed else bondhuColors.hudCyan
         val bgColor = if (isNotFound) {
             bondhuColors.hudDangerRed.copy(alpha = 0.16f)
@@ -1105,21 +1101,6 @@ fun ActionStatusBanner(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.testTag("action_status_message")
                 )
-            }
-
-            if (needsAccessibilityButton) {
-                TextButton(
-                    onClick = onOpenAccessibilitySettings,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("banner_open_accessibility_button")
-                ) {
-                    Text(
-                        text = stringResource(R.string.open_settings_label),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = accent
-                    )
-                }
             }
 
             IconButton(

@@ -1,7 +1,5 @@
 package com.example.ui.components
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -11,7 +9,6 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -34,8 +31,6 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.ScreenShare
-import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -49,15 +44,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -69,12 +61,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.ui.theme.LocalBondhuColors
-import com.example.ui.theme.MintTeal
 import com.example.vision.LiveVisionHub
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 
@@ -335,141 +323,6 @@ fun LiveCameraVisionPanel(
                     tint = bondhuColors.hudCyan,
                     modifier = Modifier.size(18.dp)
                 )
-            }
-        }
-    }
-}
-
-@Composable
-fun ScreenShareStatusCard(
-    latestFramePath: String?,
-    isBusy: Boolean,
-    onAnalyzeScreenNow: () -> Unit,
-    onStopScreenShare: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val bondhuColors = LocalBondhuColors.current
-    val chamferShape = rememberHudChamferShape(12.dp)
-    val previewBitmap by produceState<Bitmap?>(initialValue = null, key1 = latestFramePath) {
-        value = withContext(Dispatchers.IO) {
-            latestFramePath?.let { path ->
-                val f = File(path)
-                if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
-            }
-        }
-    }
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(chamferShape)
-            .background(bondhuColors.hudPanelBg)
-            .border(1.2.dp, MintTeal.copy(alpha = 0.85f), chamferShape)
-            .padding(10.dp)
-            .testTag("screen_share_active_card")
-    ) {
-        val bmp = previewBitmap
-        if (bmp != null) {
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = stringResource(R.string.screen_share_badge),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(1.dp, MintTeal.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
-            )
-        } else {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MintTeal.copy(alpha = 0.14f))
-                    .border(1.dp, MintTeal.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.ScreenShare,
-                    contentDescription = null,
-                    tint = MintTeal,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
-
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.weight(1f)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(bondhuColors.hudGreen)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.screen_share_badge),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MintTeal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Text(
-                text = if (latestFramePath != null) {
-                    "স্ক্রিন ফ্রেম প্রস্তুত — যেকোনো প্রশ্ন করলে বা নিচের বাটনে চাপলে দেখে বলবে।"
-                } else {
-                    stringResource(R.string.screen_share_waiting_frame)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = onAnalyzeScreenNow,
-                    enabled = !isBusy,
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MintTeal,
-                        contentColor = Color.Black
-                    ),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("analyze_screen_now_button")
-                ) {
-                    Text(
-                        text = stringResource(R.string.screen_share_analyze_now),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
-                OutlinedButton(
-                    onClick = onStopScreenShare,
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("stop_screen_share_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.StopCircle,
-                        contentDescription = null,
-                        tint = bondhuColors.hudDangerRed,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.screen_share_stop),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = bondhuColors.hudDangerRed
-                    )
-                }
             }
         }
     }

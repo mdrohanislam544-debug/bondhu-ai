@@ -60,7 +60,8 @@ class ExampleRobolectricTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("vault_tab_offline_chip").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("auto_reply_hud_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("live_camera_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("share_screen_button").performScrollTo().assertIsDisplayed()
 
         // Open Settings sheet via SETTING module
         composeRule.onNodeWithTag("module_setting").performScrollTo().performClick()
@@ -210,7 +211,7 @@ class ExampleRobolectricTest {
 
     @Config(qualifiers = "w412dp-h915dp-xxhdpi")
     @Test
-    fun `live camera and share screen buttons and LiveVisionHub work properly`() {
+    fun `live camera and photo screen buttons and LiveVisionHub work properly`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val sampleBmp = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
         val savedPath = com.example.vision.LiveVisionHub.saveBitmapFrame(
@@ -222,19 +223,14 @@ class ExampleRobolectricTest {
         assertNotNull(savedPath)
         assertTrue(java.io.File(savedPath!!).exists())
 
-        com.example.vision.LiveVisionHub.setScreenShareActive(true)
-        com.example.vision.LiveVisionHub.updateScreenFrame(savedPath)
+        com.example.vision.LiveVisionHub.updateCameraFrame(savedPath)
         try {
             composeRule.waitForIdle()
-            composeRule.onNodeWithTag("live_camera_button").assertIsDisplayed()
-            composeRule.onNodeWithTag("share_screen_button").assertIsDisplayed()
-            composeRule.onNodeWithTag("screen_share_active_card").performScrollTo().assertIsDisplayed()
-            composeRule.onNodeWithTag("analyze_screen_now_button").performScrollTo().assertIsDisplayed()
-            composeRule.onNodeWithTag("stop_screen_share_button").performScrollTo().performClick()
-            composeRule.waitForIdle()
-            assertEquals(false, com.example.vision.LiveVisionHub.isScreenShareActive.value)
+            composeRule.onNodeWithTag("live_camera_button").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithTag("share_screen_button").performScrollTo().assertIsDisplayed()
+            assertEquals(savedPath, com.example.vision.LiveVisionHub.latestCameraFramePath.value)
         } finally {
-            com.example.vision.LiveVisionHub.setScreenShareActive(false)
+            com.example.vision.LiveVisionHub.updateCameraFrame(null)
         }
     }
 
